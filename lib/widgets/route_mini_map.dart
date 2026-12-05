@@ -27,7 +27,8 @@ class RouteMiniMap extends StatefulWidget {
 }
 
 class _RouteMiniMapState extends State<RouteMiniMap> {
-  static const _sourceId = 'route-mini-map-source';
+  static const _routeSourceId = 'route-mini-map-route-source';
+  static const _stopsSourceId = 'route-mini-map-stops-source';
   static const _lineLayerId = 'route-mini-map-line';
   static const _stopLayerId = 'route-mini-map-stops';
 
@@ -67,6 +68,12 @@ class _RouteMiniMapState extends State<RouteMiniMap> {
         'properties': {'color': widget.routeColor},
         'geometry': {'type': 'LineString', 'coordinates': coordinates},
       },
+    ],
+  });
+
+  String _stopsGeoJson(List<List<double>> coordinates) => jsonEncode({
+    'type': 'FeatureCollection',
+    'features': [
       {
         'type': 'Feature',
         'properties': {'color': '#1261A6'},
@@ -91,18 +98,24 @@ class _RouteMiniMapState extends State<RouteMiniMap> {
     if (await style.styleLayerExists(_lineLayerId)) {
       await style.removeStyleLayer(_lineLayerId);
     }
-    if (await style.styleSourceExists(_sourceId)) {
-      await style.removeStyleSource(_sourceId);
+    if (await style.styleSourceExists(_stopsSourceId)) {
+      await style.removeStyleSource(_stopsSourceId);
+    }
+    if (await style.styleSourceExists(_routeSourceId)) {
+      await style.removeStyleSource(_routeSourceId);
     }
 
     final coordinates = _coordinatesFor(widget);
     await style.addSource(
-      GeoJsonSource(id: _sourceId, data: _routeGeoJson(coordinates)),
+      GeoJsonSource(id: _routeSourceId, data: _routeGeoJson(coordinates)),
+    );
+    await style.addSource(
+      GeoJsonSource(id: _stopsSourceId, data: _stopsGeoJson(coordinates)),
     );
     await style.addLayer(
       LineLayer(
         id: _lineLayerId,
-        sourceId: _sourceId,
+        sourceId: _routeSourceId,
         lineColorExpression: ['get', 'color'],
         lineWidth: 3,
         lineCap: LineCap.ROUND,
@@ -112,7 +125,7 @@ class _RouteMiniMapState extends State<RouteMiniMap> {
     await style.addLayer(
       CircleLayer(
         id: _stopLayerId,
-        sourceId: _sourceId,
+        sourceId: _stopsSourceId,
         circleRadius: 5,
         circleColorExpression: ['get', 'color'],
         circleStrokeColor: 0xFFFFFFFF,
