@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'trip_bottom_sheet.dart';
+
 const _navigationBlue = Color(0xFF1261A6);
 const _jeepneyBlue = Color(0xFF101BFF);
 
@@ -173,85 +175,67 @@ class LiveNavigationSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      elevation: 12,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      clipBehavior: Clip.antiAlias,
-      child: SafeArea(
-        top: false,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
-              child: Column(
-                children: [
-                  Center(
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFD4D9E0),
-                        borderRadius: BorderRadius.circular(4),
+    return TripBottomSheet(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'STEP ${data.stepNumber} OF ${data.stepCount}',
+                      style: const TextStyle(
+                        color: Color(0xFF344054),
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Text(
-                        'STEP ${data.stepNumber} OF ${data.stepCount}',
-                        style: const TextStyle(
-                          color: Color(0xFF344054),
-                          fontSize: 9,
-                          fontWeight: FontWeight.w700,
+                    const Spacer(),
+                    SizedBox(
+                      height: 27,
+                      child: OutlinedButton(
+                        onPressed: onCancel,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFFE44832),
+                          side: const BorderSide(color: Color(0xFFE44832)),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          visualDensity: VisualDensity.compact,
                         ),
-                      ),
-                      const Spacer(),
-                      SizedBox(
-                        height: 27,
-                        child: OutlinedButton(
-                          onPressed: onCancel,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFFE44832),
-                            side: const BorderSide(color: Color(0xFFE44832)),
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                          child: const Text(
-                            'Cancel Trip',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                            ),
+                        child: const Text(
+                          'Cancel Trip',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  _LegProgress(legs: data.legs),
-                ],
-              ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                _LegProgress(legs: data.legs),
+              ],
             ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-                children: [
-                  for (final instruction in data.instructions)
-                    _InstructionRow(instruction: instruction),
-                ],
-              ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+              children: [
+                for (final instruction in data.instructions)
+                  _InstructionRow(instruction: instruction),
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-              child: _NextStepCard(
-                title: data.nextStepTitle,
-                detail: data.nextStepDetail,
-              ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+            child: _NextStepCard(
+              title: data.nextStepTitle,
+              detail: data.nextStepDetail,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

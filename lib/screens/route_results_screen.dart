@@ -146,24 +146,14 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                 ),
               ),
             )
-          else if (_isNavigating) ...[
+          else if (_isNavigating)
             Positioned(
               top: 0,
               left: 0,
               right: 0,
               child: LiveNavigationBanner(data: LiveNavigationMockData.current),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: size.height * 0.55,
-              child: LiveNavigationSheet(
-                data: LiveNavigationMockData.current,
-                onCancel: () => setState(() => _isNavigating = false),
-              ),
-            ),
-          ] else
+            )
+          else
             Positioned(
               top: topInset + 16,
               left: 16,
@@ -187,16 +177,21 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                 destination: _destination.name,
               ),
             )
-          else if (selectedOption != null && !_isNavigating)
+          else if (selectedOption != null)
             Positioned(
               left: 0,
               right: 0,
               bottom: 0,
-              height: size.height * 0.52,
-              child: RouteDetailsSheet(
-                option: selectedOption,
-                onStart: () => setState(() => _isNavigating = true),
-              ),
+              height: size.height * 0.55,
+              child: _isNavigating
+                  ? LiveNavigationSheet(
+                      data: LiveNavigationMockData.current,
+                      onCancel: () => setState(() => _isNavigating = false),
+                    )
+                  : RouteDetailsSheet(
+                      option: selectedOption,
+                      onStart: () => setState(() => _isNavigating = true),
+                    ),
             )
           else
             Positioned.fill(
