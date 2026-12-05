@@ -68,3 +68,6 @@ serviceAccountKey.json
 
 # Gradle build reports
 **/build/reports/
+
+# pubspec lock
+pubspec.lock
