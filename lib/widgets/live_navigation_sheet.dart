@@ -69,6 +69,7 @@ class NavigationInstruction {
     this.detail,
     this.isHighlighted = false,
     this.isSectionHeading = false,
+    this.isHollow = false,
   });
 
   final IconData icon;
@@ -77,6 +78,7 @@ class NavigationInstruction {
   final String? detail;
   final bool isHighlighted;
   final bool isSectionHeading;
+  final bool isHollow;
 }
 
 class LiveNavigationMockData {
@@ -155,14 +157,17 @@ class LiveNavigationMockData {
       NavigationInstruction(
         icon: Icons.circle,
         label: 'You’ll see Injap Tower Hotel',
+        isHollow: true,
       ),
       NavigationInstruction(
         icon: Icons.circle,
         label: 'You’ll see Jollibee E. Lopez',
+        isHollow: true,
       ),
       NavigationInstruction(
         icon: Icons.circle,
         label: 'You’ll see SM Hypermarket Iloilo',
+        isHollow: true,
       ),
       NavigationInstruction(
         icon: Icons.radio_button_checked,
@@ -536,19 +541,26 @@ class _InstructionRow extends StatelessWidget {
                   Container(
                     width: instruction.isHighlighted || instruction.isArrival
                         ? 9
+                        : instruction.isHollow
+                        ? 8
                         : 6,
                     height: instruction.isHighlighted || instruction.isArrival
                         ? 9
+                        : instruction.isHollow
+                        ? 8
                         : 6,
                     decoration: BoxDecoration(
                       color: instruction.isHighlighted
                           ? const Color(0xFF1F52E0)
-                          : instruction.isArrival
+                          : instruction.isArrival || instruction.isHollow
                           ? Colors.white
                           : _navigationBlue,
                       shape: BoxShape.circle,
-                      border: instruction.isArrival
-                          ? Border.all(color: const Color(0xFF1F52E0), width: 2)
+                      border: instruction.isArrival || instruction.isHollow
+                          ? Border.all(
+                              color: const Color(0xFF1F52E0),
+                              width: instruction.isHollow ? 1.5 : 2,
+                            )
                           : null,
                     ),
                   ),

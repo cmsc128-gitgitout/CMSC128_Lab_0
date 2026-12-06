@@ -219,7 +219,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
               left: 0,
               right: 0,
               bottom: 0,
-              height: size.height * (_isNavigating ? 0.485 : 0.55),
+              height: size.height * (_isNavigating ? 0.48 : 0.55),
               child: _isNavigating
                   ? LiveNavigationSheet(
                       data: navigationData,
