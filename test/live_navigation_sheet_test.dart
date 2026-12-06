@@ -63,6 +63,12 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(
+      tester
+          .getSize(find.byKey(const ValueKey('end-trip-dialog-content')))
+          .width,
+      lessThanOrEqualTo(320),
+    );
     expect(cancelled, isFalse);
 
     await tester.tap(find.text('Stay'));
