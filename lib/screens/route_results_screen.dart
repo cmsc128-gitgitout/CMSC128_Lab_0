@@ -37,6 +37,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
   List<TripOption> _options = const [];
   TripOption? _selectedOption;
   bool _isNavigating = false;
+  int _navigationStep = 0;
 
   // Map lines and stop markers for the current selection.
   List<MapLine> _lines = const [];
@@ -78,7 +79,11 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
           ];
     _markers = [
       MapMarker(lat: _origin.lat, lng: _origin.lng, colorHex: _startHex),
-      MapMarker(lat: _destination.lat, lng: _destination.lng, colorHex: _endHex),
+      MapMarker(
+        lat: _destination.lat,
+        lng: _destination.lng,
+        colorHex: _endHex,
+      ),
     ];
   }
 
@@ -105,11 +110,32 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
     });
   }
 
+  void _startNavigation() {
+    setState(() {
+      _isNavigating = true;
+      _navigationStep = 0;
+    });
+  }
+
+  void _advanceNavigationStep() {
+    setState(() => _navigationStep = 1);
+  }
+
+  void _cancelNavigation() {
+    setState(() {
+      _isNavigating = false;
+      _navigationStep = 0;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
     final topInset = MediaQuery.of(context).padding.top;
     final selectedOption = _selectedOption;
+    final navigationData = _navigationStep == 0
+        ? LiveNavigationMockData.walking
+        : LiveNavigationMockData.transit;
 
     return Scaffold(
       body: Stack(
@@ -151,7 +177,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
               top: 0,
               left: 0,
               right: 0,
-              child: LiveNavigationBanner(data: LiveNavigationMockData.current),
+              child: LiveNavigationBanner(data: navigationData),
             )
           else
             Positioned(
@@ -185,12 +211,15 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
               height: size.height * 0.55,
               child: _isNavigating
                   ? LiveNavigationSheet(
-                      data: LiveNavigationMockData.current,
-                      onCancel: () => setState(() => _isNavigating = false),
+                      data: navigationData,
+                      onCancel: _cancelNavigation,
+                      onNextStep: _navigationStep == 0
+                          ? _advanceNavigationStep
+                          : null,
                     )
                   : RouteDetailsSheet(
                       option: selectedOption,
-                      onStart: () => setState(() => _isNavigating = true),
+                      onStart: _startNavigation,
                     ),
             )
           else
@@ -315,8 +344,11 @@ class _NoRouteCard extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.directions_off_outlined,
-                  size: 36, color: Color(0xFF667085)),
+              const Icon(
+                Icons.directions_off_outlined,
+                size: 36,
+                color: Color(0xFF667085),
+              ),
               const SizedBox(height: 12),
               const Text(
                 'No route found',
