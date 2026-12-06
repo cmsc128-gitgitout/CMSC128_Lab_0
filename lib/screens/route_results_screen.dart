@@ -118,10 +118,19 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
   }
 
   void _advanceNavigationStep() {
-    setState(() => _navigationStep = 1);
+    setState(() {
+      if (_navigationStep < 2) _navigationStep++;
+    });
   }
 
   void _cancelNavigation() {
+    setState(() {
+      _isNavigating = false;
+      _navigationStep = 0;
+    });
+  }
+
+  void _finishNavigation() {
     setState(() {
       _isNavigating = false;
       _navigationStep = 0;
@@ -133,9 +142,11 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
     final size = MediaQuery.of(context).size;
     final topInset = MediaQuery.of(context).padding.top;
     final selectedOption = _selectedOption;
-    final navigationData = _navigationStep == 0
-        ? LiveNavigationMockData.walking
-        : LiveNavigationMockData.transit;
+    final navigationData = switch (_navigationStep) {
+      0 => LiveNavigationMockData.walking,
+      1 => LiveNavigationMockData.transit,
+      _ => LiveNavigationMockData.finalWalking,
+    };
 
     return Scaffold(
       body: Stack(
@@ -213,7 +224,8 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                   ? LiveNavigationSheet(
                       data: navigationData,
                       onCancel: _cancelNavigation,
-                      onNextStep: _navigationStep == 0
+                      onFinish: _finishNavigation,
+                      onNextStep: _navigationStep < 2
                           ? _advanceNavigationStep
                           : null,
                     )
