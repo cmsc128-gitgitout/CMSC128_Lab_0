@@ -76,6 +76,7 @@ class _PreparedRoute {
         stopIndex.add(k);
       }
     } else {
+      //get take stop coords then check them against the path coords in routes then find the closest coord in route paths
       var from = 0; // always move forward, never restart from 0
       for (final s in stops) {
         final target = [s.lng, s.lat];
@@ -143,12 +144,33 @@ TripOption _buildOption(
 
     final minutes = max(1, (r.duration * fraction).round());
 
-    final List<List<double>> legPath = endPt > startPt
-        ? pr.points.sublist(startPt, endPt + 1)
-        : [
-            [from.lng, from.lat],
-            [to.lng, to.lat],
-          ];
+
+    List<List<double>> legPath;
+    List<BoardingPoint> stopsOnThisRide = []; // stops this ride passes
+    List<int> stopPositionsInLegPath = []; // where each of those stops is in legPath
+
+    if (endPt > startPt) {
+      // cut out the part of the route path this ride uses
+      legPath = pr.points.sublist(startPt, endPt + 1);
+
+      // loop through every stop from boarding to getting off
+      for (var stopNumber = ride.start; stopNumber <= ride.end; stopNumber++) {
+        stopsOnThisRide.add(pr.stops[stopNumber]); 
+
+        // stopIndex -> pos in the whole route path
+        //subtract since legpath starts from the startPt
+        final positionInWholeRoute = pr.stopIndex[stopNumber];
+        stopPositionsInLegPath.add(positionInWholeRoute - startPt);
+      }
+    } else {
+      // no usable path: straight line from stop to stop
+      legPath = [
+        [from.lng, from.lat],
+        [to.lng, to.lat],
+      ];
+      stopsOnThisRide = [from, to];
+      stopPositionsInLegPath = [0, 1]; // start of the line and end of the line
+    }
 
     legs.add(TripLeg(
       routeNo: r.routeNo,
@@ -160,6 +182,8 @@ TripOption _buildOption(
       distanceKm: km,
       fare: fareForRide(r),
       path: legPath,
+      stops: stopsOnThisRide, 
+      stopPathIndex: stopPositionsInLegPath,
     ));
   }
 

@@ -4,6 +4,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 
+
 // map imports
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
@@ -16,8 +17,11 @@ import 'services/transit_service.dart';
 
 // widgets imports
 import 'utils/app_theme.dart';
+import 'utils/walk_helper.dart'; //for testing walk
 
 void main() async {
+  debugPrint(haversineMeters(10.762368, 122.577782, 10.733472, 122.560543).round().toString());
+
   // Ensures Flutter is initialized before calling asynchronous setup operations.
   WidgetsFlutterBinding.ensureInitialized();
 
