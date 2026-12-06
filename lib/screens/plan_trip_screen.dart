@@ -35,13 +35,13 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   _Field _active = _Field.destination;
 
   // Stops the user picked for each field
-  // null when field is empty or its text was typed by hand (or is "Your location")
+  // null when field is empty or its text was typed by hand (or is "Your Location")
   // TODO: widen to a shared place model so map pins and the user's current location can be stored too.
   BoardingPoint? _origin;
   BoardingPoint? _destination;
 
   // Text shown in the start field when the user's location is used
-  static const _currentLocLabel = 'Your location';
+  static const _currentLocLabel = 'Your Location';
 
   // Runs once when the screen opens. 
   // Sets up the listeners that keep _active in sync with whichever field has focus.
@@ -216,6 +216,21 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     _focusNextEmpty(target);
   }
 
+  // "Use my current location".
+  void _useCurrentLocation() {
+    // Location already on: just refill the start.
+    if (widget.locEnabled) {
+      setState(() {
+        _setText(_originCtrl, _currentLocLabel);
+        _origin = null;
+      });
+      _focusNextEmpty(_Field.origin);
+      return;
+    }
+    // TODO(feat/user-location): show LocationAccessDialog, request access through
+    // LocationPermissionService, then fill the start with _currentLocLabel.
+  }
+
   // Container below the fields:
   // - field empty: recents
   // - user typing: live suggestions (recents are hidden; matching ones are mixed into suggestions)
@@ -259,6 +274,31 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           title: const Text('Choose on map', style: TextStyle(fontWeight: FontWeight.w700, color: Colors.black)),
           onTap: _chooseOnMap,
         ),
+
+        // Shown whenever the start isn't already "Your Location".
+        if (_originCtrl.text != _currentLocLabel)
+          ListTile(
+            leading: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppTheme.iconBox,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.my_location, size: 22, color: AppTheme.primary),
+            ),
+            title: const Text(
+              'Use my current location',
+              style: TextStyle(fontWeight: FontWeight.w700, color: Colors.black),
+            ),
+            subtitle: widget.locEnabled
+                ? null
+                : const Text(
+                  'Location is off',
+                  style: TextStyle(fontSize: 12, color: AppTheme.mutedText),
+                ),
+            onTap: _useCurrentLocation,
+          ),
 
         if (stops.isEmpty)
           (isTyping
@@ -353,6 +393,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                           icon: Icons.circle, 
                           iconSize: 12,
                           iconColor: AppTheme.primary, 
+                          emphasized: _originCtrl.text == _currentLocLabel,   
                           onChanged: (_) => setState(() => _origin = null),         // origin field
                         ),
                         const SizedBox(height: 10),
@@ -422,7 +463,6 @@ class _NoResults extends StatelessWidget {
               color: AppTheme.mutedText,
             ),
           ),
-          const SizedBox(height: 16),
           if (title != null) ...[
             const SizedBox(height: 16),
             Text(
