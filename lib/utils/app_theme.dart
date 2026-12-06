@@ -17,6 +17,12 @@ class AppTheme {
 
   static const Color destination = Color(0xFFD32F2F); // destination pin/icon red
 
+  // Plan your trip / Choose on map
+  static const Color mutedText = Color(0xFF5F6368);
+  static const Color fieldFill = Color(0xFFF1F4F8);
+  static const Color iconBox = Color(0xFFE6EFFA);
+  static const Color errorFill = Color(0xFFFBEAE8);
+
   static ThemeData get light => ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: primary).copyWith(

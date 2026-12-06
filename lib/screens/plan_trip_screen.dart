@@ -247,23 +247,30 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       children: [
         // Always available, in every state.
         ListTile(
-          leading: const Icon(Icons.map_outlined, color: AppTheme.primary),
-          title: const Text('Choose on map', style: TextStyle(fontWeight: FontWeight.w600, color: Colors.black)),
+          leading: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppTheme.iconBox,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(Icons.map_outlined, size: 22, color: AppTheme.primary),
+          ),
+          title: const Text('Choose on map', style: TextStyle(fontWeight: FontWeight.w700, color: Colors.black)),
           onTap: _chooseOnMap,
         ),
-        
-        const Divider(height: 1),
 
         if (stops.isEmpty)
-          Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(
-              child: Text(
-                isTyping ? 'No places found' : 'Places you search will show up here', 
-                style: TextStyle(color: Color(0xFF5F6368))
-              ),
-            ),
-          )
+          (isTyping
+              ? const _NoResults(
+                  asset: 'assets/images/mascot_no_results.png',
+                  title: 'No places found',
+                  message: "Check the spelling, or choose the place on the map. Make sure it's in Iloilo City.",
+                )
+              : const _NoResults(
+                  asset: 'assets/images/mascot.png',
+                  message: 'Places you search will show up here',
+                ))
         else ...[
           SectionLabel(
             isTyping ? 'SUGGESTIONS' : 'RECENT',
@@ -318,27 +325,19 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
+      // Header: blue bar, back arrow, title 
+      appBar: AppBar(
+        centerTitle: false,
+        title: const Text(
+          'Plan your trip',
+          style: TextStyle(fontWeight: FontWeight.w600),
+        ),
+      ),
       body: SafeArea(
+        top: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header: back button + title
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 16, 16, 0),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back),
-                    onPressed: () => Navigator.of(context).maybePop(),
-                  ),
-                  const Text(
-                    'Plan your trip',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-                  ),
-                ],
-              ),
-            ),
-            
             // Start + destination fields and the swap button
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
@@ -370,12 +369,13 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  IconButton.filledTonal(
+                  IconButton.outlined(
                     onPressed: _swap, 
                     tooltip: 'Swap start and destination',
                     style: IconButton.styleFrom(
-                      backgroundColor: AppTheme.secondary,
+                      backgroundColor: Colors.white,
                       foregroundColor: AppTheme.primary,
+                      side: const BorderSide(color: Color(0xFFD9DEE5)),
                     ),
                     icon: const Icon(Icons.swap_vert),
                   ),
@@ -387,6 +387,51 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
             Expanded(child: _buildResults(transit)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// Shown while typing when no stop matches.
+class _NoResults extends StatelessWidget {
+  const _NoResults({this.title, this.message, required this.asset});
+
+  final String? title;
+  final String? message;
+  final String asset;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 32, 32, 24),
+      child: Column(
+        children: [
+          Image.asset(
+            asset,
+            width: 200,
+            errorBuilder: (_, __, ___) => const Icon(
+              Icons.search_off,
+              size: 72,
+              color: AppTheme.mutedText,
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (title != null) ...[
+            const SizedBox(height: 16),
+            Text(
+              title!,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+          ],
+          if (message != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              message!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 14, color: AppTheme.mutedText, height: 1.4),
+            ),
+          ],
+        ],
       ),
     );
   }
