@@ -46,10 +46,6 @@ factory TransitRoute.fromMap(String id, Map<String, dynamic> map) {
       final point = item as Map<String, dynamic>;
       final lngRaw = point['lng'];
       final latRaw = point['lat'];
-      // if (lngRaw is! num||latRaw is! num) {
-      //   debugPrint('TransitRoute $id: skipp: $item');
-      //   continue;
-      // }
       final double lng = lngRaw.toDouble();
       final double lat = latRaw.toDouble();
       parsedPath.add([lng, lat]);
