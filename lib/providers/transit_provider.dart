@@ -184,13 +184,6 @@ class TransitProvider extends ChangeNotifier {
       _points = {for (final p in points) p.id: p};
       _routes = [...going, ...returning]
         ..sort((a, b) => a.routeNo.compareTo(b.routeNo));
-
-        //for checkinh  stopids
-      // for (final route in _routes) {
-      //   final stops = stopsForRoute(route);
-      //   debugPrint('VERIFIED ${route.id}: matched ${stops.length}/${route.stopIds.length} stops');
-      // }
-
     } catch (e) {
       debugPrint('TransitProvider.load failed: $e');
       _error = 'Could not load data. Check your connection and try again.';
@@ -219,9 +212,6 @@ class TransitProvider extends ChangeNotifier {
     }
     return stops;
   }
-
-
-
 
   // "First stop → last stop" for a route, or '' if it has no stops.
   String routeEndpoints(TransitRoute route) {
