@@ -1,9 +1,7 @@
 import '../utils/firestore_datetime.dart';
 
-// Collection: routes 
-//
-// Named TransitRoute to avoid clashing with Flutter's built-in `Route` class.
-// The drawn path lives in the separate `route_paths` collection (RoutePath).
+/// Firestore collection `routes`. Named TransitRoute to avoid Flutter's `Route`.
+/// `path` (the drawn line) comes from the separate `route_paths` collection.
 class TransitRoute {
   const TransitRoute({
     required this.id,
