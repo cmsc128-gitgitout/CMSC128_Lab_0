@@ -2,6 +2,7 @@
 // note:
 
 import 'walk_helper.dart';
+import '../models/boarding_point.dart';
 
 // stores which point on the route we're closest to and how far off-path we are
 class PathSnap {
@@ -215,5 +216,136 @@ RemainingProgress calculateRemainingProgress({
   return RemainingProgress(
     remainingMeters: totalRemainingMeters,
     estimatedMinutesLeft: estimatedMinutesLeft,
+  );
+}
+
+
+// holds deets about upcoming stop on a ride leg and how far away it is
+class NextStopInfo {
+  const NextStopInfo({
+    required this.upcomingStop,
+    required this.metersToUpcomingStop,
+    required this.remainingStopsCount,
+    required this.isDropOffStop,
+  });
+
+  final BoardingPoint upcomingStop;
+  final double metersToUpcomingStop;
+  final int remainingStopsCount; // total stops left until dfrop off
+  final bool isDropOffStop; 
+}
+
+  // calculates the road distance in meters from the user's live gps to a target point ahead
+  // measures user gps ->next point -> upto target point
+  double metersAlongPath({
+    required List<List<double>> routeCoordinates,
+    required double userLatitude,
+    required double userLongitude,
+    required int currentSnappedIndex,
+    required int targetRouteIndex,
+  }) {  
+  if (routeCoordinates.isEmpty) return 0;
+
+  final int finalRouteIndex = routeCoordinates.length - 1;
+
+  // keep inside valid list bounds 
+  int safeCurrentIndex = currentSnappedIndex;
+  if (safeCurrentIndex < 0) {
+    safeCurrentIndex = 0;
+  }
+  if (safeCurrentIndex > finalRouteIndex) {
+    safeCurrentIndex = finalRouteIndex;
+  }
+
+  int safeTargetIndex = targetRouteIndex;
+  if (safeTargetIndex < 0) {
+    safeTargetIndex = 0;
+  }
+  if (safeTargetIndex > finalRouteIndex) {
+    safeTargetIndex = finalRouteIndex;
+  }
+
+  final List<double> targetRoutePoint = routeCoordinates[safeTargetIndex];
+
+  // if we already reached or passed the target index; measure straight from the user to it
+  if (safeCurrentIndex >= safeTargetIndex) {
+    return haversineMeters(
+      userLatitude,
+      userLongitude,
+      targetRoutePoint[1],
+      targetRoutePoint[0],
+    );
+  }
+
+  // first measure the short gap from the user's gps to the next point
+  final int nextPointIndex = safeCurrentIndex + 1;
+  final List<double> nextRoutePoint = routeCoordinates[nextPointIndex];
+  double totalDistanceMeters = haversineMeters(
+    userLatitude,
+    userLongitude,
+    nextRoutePoint[1],
+    nextRoutePoint[0],
+  );
+
+  // then add up the distances along each road segment upto target point
+  for (int segmentIndex = nextPointIndex; segmentIndex < safeTargetIndex; segmentIndex++) {
+    final List<double> segmentStartPoint = routeCoordinates[segmentIndex];
+    final List<double> segmentEndPoint = routeCoordinates[segmentIndex + 1];
+
+    totalDistanceMeters += haversineMeters(
+      segmentStartPoint[1],
+      segmentStartPoint[0],
+      segmentEndPoint[1],
+      segmentEndPoint[0],
+    );
+  }
+
+  return totalDistanceMeters;
+}
+
+  // finds the next stop ahead of the user on a ride leg
+  // returns null for walking legs sinc walk doesnt need it
+  NextStopInfo? findNextStop({
+    required List<BoardingPoint> legStops,
+    required List<int> stopRouteIndexes,
+    required List<List<double>> routeCoordinates,
+    required double userLatitude,
+    required double userLongitude,
+    required int currentSnappedIndex,
+  }) {
+    if (legStops.isEmpty || legStops.length != stopRouteIndexes.length) {
+      return null;
+  }
+
+  final int dropOffStopListIndex = legStops.length - 1;
+
+  // default to the final dropoff stop which handle case when alr in last stop
+  int upcomingStopListIndex = dropOffStopListIndex;
+
+  // find the first stop in the list whose route index is still ahead of current position
+  for (int stopListIndex = 0; stopListIndex <= dropOffStopListIndex; stopListIndex++) {
+    final int stopRouteIndex = stopRouteIndexes[stopListIndex];
+    if (stopRouteIndex > currentSnappedIndex) {
+      upcomingStopListIndex = stopListIndex;
+      break;
+    }
+  }
+
+  final double distanceToUpcomingStopMeters = metersAlongPath(
+    routeCoordinates: routeCoordinates,
+    userLatitude: userLatitude,
+    userLongitude: userLongitude,
+    currentSnappedIndex: currentSnappedIndex,
+    targetRouteIndex: stopRouteIndexes[upcomingStopListIndex],
+  );
+
+  final int stopsUntilDropOff = dropOffStopListIndex - upcomingStopListIndex + 1;
+  final bool isFinalDropOffStop = upcomingStopListIndex == dropOffStopListIndex;
+
+  return NextStopInfo(
+    upcomingStop: legStops[upcomingStopListIndex],
+    metersToUpcomingStop: distanceToUpcomingStopMeters,
+    remainingStopsCount: stopsUntilDropOff,
+    isDropOffStop: isFinalDropOffStop,
   );
 }

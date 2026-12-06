@@ -24,6 +24,7 @@ class NavigationProvider extends ChangeNotifier {
   PathSnap? _latestSnap;
   SplitPath? _currentSplitPath;
   RemainingProgress? _remainingProgress;
+  NextStopInfo? _nextStop; 
 
   TripOption? get activeTrip => _activeTrip;
   bool get isNavigating => _isNavigating;
@@ -33,6 +34,7 @@ class NavigationProvider extends ChangeNotifier {
   PathSnap? get latestSnap => _latestSnap;
   SplitPath? get currentSplitPath => _currentSplitPath;
   RemainingProgress? get remainingProgress => _remainingProgress;
+  NextStopInfo? get nextStop => _nextStop; 
 
   //walk or jeepney leg the user is currently on
   TripLeg? get currentLeg {
@@ -51,6 +53,7 @@ class NavigationProvider extends ChangeNotifier {
     _latestSnap = null;
     _currentSplitPath = null;
     _remainingProgress = null;
+    _nextStop = null; 
     _gpsErrorMessage = null;
     notifyListeners();
 
@@ -124,6 +127,16 @@ class NavigationProvider extends ChangeNotifier {
     );
     _remainingProgress = progressResult;
 
+    // next stop for ride only
+    _nextStop = findNextStop(
+      legStops: activeLeg.stops,
+      stopRouteIndexes: activeLeg.stopPathIndex,
+      routeCoordinates: activeLeg.path,
+      userLatitude: userLatitude,
+      userLongitude: userLongitude,
+      currentSnappedIndex: snapResult.closestPointIndex,
+    );
+
     // check if reached end
     if (progressResult.remainingMeters <= arrivalThresholdMeters) {
       final bool isOnFinalLeg = _currentLegIndex >= trip.legs.length - 1;
@@ -137,6 +150,7 @@ class NavigationProvider extends ChangeNotifier {
         _lastSnappedPointIndex = 0; //reset for the new path
         _currentSplitPath = null;
         _remainingProgress = null;
+        _nextStop = null; 
       }
     }
 
