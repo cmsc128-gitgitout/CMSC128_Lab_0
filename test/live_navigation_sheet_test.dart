@@ -24,6 +24,7 @@ void main() {
                     child: LiveNavigationSheet(
                       data: data,
                       onCancel: () => cancelled = true,
+                      onFinish: () {},
                     ),
                   ),
                 ),
@@ -60,6 +61,7 @@ void main() {
     WidgetTester tester,
   ) async {
     var data = LiveNavigationMockData.walking;
+    var finished = false;
 
     await tester.pumpWidget(
       MaterialApp(
@@ -76,9 +78,14 @@ void main() {
                       child: LiveNavigationSheet(
                         data: data,
                         onCancel: () {},
-                        onNextStep: () => setState(
-                          () => data = LiveNavigationMockData.transit,
-                        ),
+                        onFinish: () => finished = true,
+                        onNextStep: () => setState(() {
+                          data = switch (data.stepNumber) {
+                            1 => LiveNavigationMockData.transit,
+                            2 => LiveNavigationMockData.finalWalking,
+                            _ => data,
+                          };
+                        }),
                       ),
                     ),
                   ),
@@ -103,5 +110,17 @@ void main() {
     expect(find.text('STEP 2 OF 3'), findsOneWidget);
     expect(find.text('GET ON · Diversion Road Stop'), findsOneWidget);
     expect(find.text('Look for the signboard “LEGANES”'), findsOneWidget);
+
+    await tester.tap(find.text('Walk 2 min to Jaro Cathedral'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Walk to Jaro Cathedral'), findsOneWidget);
+    expect(find.text('STEP 3 OF 3'), findsOneWidget);
+    expect(find.text('Arrive at Jaro Cathedral'), findsOneWidget);
+    expect(find.text('Finish'), findsOneWidget);
+    expect(find.text('NEXT STEP'), findsNothing);
+
+    await tester.tap(find.text('Finish'));
+    expect(finished, isTrue);
   });
 }

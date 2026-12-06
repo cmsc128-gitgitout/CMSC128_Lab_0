@@ -18,11 +18,20 @@ class LiveNavigationData {
     required this.legs,
     required this.instructions,
     required this.instructionStyle,
-    required this.nextStepTitle,
-    required this.nextStepDetail,
-    required this.nextStepIcon,
     this.instructionHint,
-  });
+    this.nextStepTitle,
+    this.nextStepDetail,
+    this.nextStepIcon,
+    this.isFinalStep = false,
+  }) : assert(
+         isFinalStep
+             ? nextStepTitle == null &&
+                   nextStepDetail == null &&
+                   nextStepIcon == null
+             : nextStepTitle != null &&
+                   nextStepDetail != null &&
+                   nextStepIcon != null,
+       );
 
   final String destination;
   final String instruction;
@@ -34,9 +43,10 @@ class LiveNavigationData {
   final List<NavigationLegSummary> legs;
   final List<NavigationInstruction> instructions;
   final NavigationInstructionStyle instructionStyle;
-  final String nextStepTitle;
-  final String nextStepDetail;
-  final IconData nextStepIcon;
+  final String? nextStepTitle;
+  final String? nextStepDetail;
+  final IconData? nextStepIcon;
+  final bool isFinalStep;
 }
 
 class NavigationLegSummary {
@@ -167,6 +177,45 @@ class LiveNavigationMockData {
     nextStepIcon: Icons.directions_walk,
   );
 
+  static const finalWalking = LiveNavigationData(
+    destination: 'Jaro Cathedral',
+    instruction: 'Walk to Jaro Cathedral',
+    instructionDetail: 'Go across the plaza toward the church',
+    instructionIcon: Icons.directions_walk,
+    stepNumber: 3,
+    stepCount: 3,
+    legs: [
+      NavigationLegSummary(icon: Icons.directions_walk, label: '3 min'),
+      NavigationLegSummary(icon: Icons.directions_bus, label: '10 min'),
+      NavigationLegSummary(
+        icon: Icons.directions_walk,
+        label: '2 min',
+        isCurrent: true,
+      ),
+    ],
+    instructions: [
+      NavigationInstruction(
+        icon: Icons.north,
+        label: 'Depart from your location',
+      ),
+      NavigationInstruction(
+        icon: Icons.turn_right,
+        label: 'Turn right toward the stop',
+      ),
+      NavigationInstruction(
+        icon: Icons.north,
+        label: 'Continue from your location',
+      ),
+      NavigationInstruction(
+        icon: Icons.location_on_outlined,
+        label: 'Arrive at Jaro Cathedral',
+        isArrival: true,
+      ),
+    ],
+    instructionStyle: NavigationInstructionStyle.walking,
+    isFinalStep: true,
+  );
+
   static const current = transit;
 }
 
@@ -283,15 +332,21 @@ class LiveNavigationSheet extends StatelessWidget {
     super.key,
     required this.data,
     required this.onCancel,
+    required this.onFinish,
     this.onNextStep,
   });
 
   final LiveNavigationData data;
   final VoidCallback onCancel;
+  final VoidCallback onFinish;
   final VoidCallback? onNextStep;
 
   @override
   Widget build(BuildContext context) {
+    final nextStepTitle = data.nextStepTitle;
+    final nextStepDetail = data.nextStepDetail;
+    final nextStepIcon = data.nextStepIcon;
+
     return TripBottomSheet(
       child: Column(
         children: [
@@ -349,15 +404,40 @@ class LiveNavigationSheet extends StatelessWidget {
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-            child: _NextStepCard(
-              title: data.nextStepTitle,
-              detail: data.nextStepDetail,
-              icon: data.nextStepIcon,
-              onTap: onNextStep,
+          if (data.isFinalStep)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+              child: SizedBox(
+                width: double.infinity,
+                height: 38,
+                child: FilledButton(
+                  onPressed: onFinish,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _navigationBlue,
+                    padding: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                  ),
+                  child: const Text(
+                    'Finish',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            )
+          else if (nextStepTitle != null &&
+              nextStepDetail != null &&
+              nextStepIcon != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+              child: _NextStepCard(
+                title: nextStepTitle,
+                detail: nextStepDetail,
+                icon: nextStepIcon,
+                onTap: onNextStep,
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -395,10 +475,12 @@ class _LegProgress extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  legs[index].icon,
+                  index < currentLegIndex ? Icons.check : legs[index].icon,
                   size: 14,
                   color: legs[index].isCurrent
                       ? _navigationBlue
+                      : index < currentLegIndex
+                      ? const Color(0xFF5C8E4B)
                       : const Color(0xFF667085),
                 ),
                 const SizedBox(width: 3),
