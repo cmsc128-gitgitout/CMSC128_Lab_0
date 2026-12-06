@@ -6,6 +6,9 @@ import '../models/trip_option.dart';
 import '../providers/transit_provider.dart';
 import '../utils/app_theme.dart';
 import '../widgets/iloilo_map.dart';
+import '../widgets/live_navigation_banner.dart';
+import '../widgets/live_navigation_data.dart';
+import '../widgets/live_navigation_sheet.dart';
 import '../widgets/route_details_sheet.dart';
 import '../widgets/suggested_routes_sheet.dart';
 import '../utils/trip_colors.dart';
@@ -28,13 +31,15 @@ class RouteResultsScreen extends StatefulWidget {
 class _RouteResultsScreenState extends State<RouteResultsScreen> {
   static const _startHex = '#1261A6';
   static const _endHex = '#D32F2F';
-  static const _walkHex = '#667085';  
+  static const _walkHex = '#667085';
 
   late BoardingPoint _origin;
   late BoardingPoint _destination;
 
   List<TripOption> _options = const [];
   TripOption? _selectedOption;
+  bool _isNavigating = false;
+  int _navigationStep = 0;
 
   // Student / Senior / PWD toggle
   bool _discounted = false;
@@ -106,7 +111,11 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
           colorHex: selectedHex!,
         ),
       MapMarker(lat: _origin.lat, lng: _origin.lng, colorHex: _startHex),
-      MapMarker(lat: _destination.lat, lng: _destination.lng, colorHex: _endHex),
+      MapMarker(
+        lat: _destination.lat,
+        lng: _destination.lng,
+        colorHex: _endHex,
+      ),
     ];
   }
 
@@ -138,11 +147,43 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
     });
   }
 
+  void _startNavigation() {
+    setState(() {
+      _isNavigating = true;
+      _navigationStep = 0;
+    });
+  }
+
+  void _advanceNavigationStep() {
+    setState(() {
+      if (_navigationStep < 2) _navigationStep++;
+    });
+  }
+
+  void _cancelNavigation() {
+    setState(() {
+      _isNavigating = false;
+      _navigationStep = 0;
+    });
+  }
+
+  void _finishNavigation() {
+    setState(() {
+      _isNavigating = false;
+      _navigationStep = 0;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
     final topInset = MediaQuery.of(context).padding.top;
     final selectedOption = _selectedOption;
+    final navigationData = switch (_navigationStep) {
+      0 => LiveNavigationMockData.walking,
+      1 => LiveNavigationMockData.transit,
+      _ => LiveNavigationMockData.finalWalking,
+    };
 
     return Scaffold(
       body: Stack(
@@ -179,6 +220,13 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                 ),
               ),
             )
+          else if (_isNavigating)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: LiveNavigationBanner(data: navigationData),
+            )
           else
             Positioned(
               top: topInset + 16,
@@ -208,22 +256,23 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
               left: 0,
               right: 0,
               bottom: 0,
-              height: size.height * 0.52,
-              child: RouteDetailsSheet(
-                option: selectedOption,
-                label: tripLabel(_options.indexOf(selectedOption)), 
-                color: tripColor(_options.indexOf(selectedOption)),
-                discounted: _discounted,
-                onStart: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Turn-by-turn navigation is not available yet.',
-                      ),
+              height: size.height * (_isNavigating ? 0.48 : 0.52),
+              child: _isNavigating
+                  ? LiveNavigationSheet(
+                      data: navigationData,
+                      onCancel: _cancelNavigation,
+                      onFinish: _finishNavigation,
+                      onNextStep: _navigationStep < 2
+                          ? _advanceNavigationStep
+                          : null,
+                    )
+                  : RouteDetailsSheet(
+                      option: selectedOption,
+                      label: tripLabel(_options.indexOf(selectedOption)),
+                      color: tripColor(_options.indexOf(selectedOption)),
+                      discounted: _discounted,
+                      onStart: _startNavigation,
                     ),
-                  );
-                },
-              ),
             )
           else
             Positioned.fill(
@@ -348,8 +397,11 @@ class _NoRouteCard extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.directions_off_outlined,
-                  size: 36, color: Color(0xFF667085)),
+              const Icon(
+                Icons.directions_off_outlined,
+                size: 36,
+                color: Color(0xFF667085),
+              ),
               const SizedBox(height: 12),
               const Text(
                 'No route found',

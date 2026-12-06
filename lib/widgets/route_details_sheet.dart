@@ -4,8 +4,8 @@ import '../models/trip_option.dart';
 import '../models/trip_step.dart';
 import '../utils/route_finder.dart' show discountedFareFor;
 import '../utils/trip_steps.dart';
-import 'trip_step_tile.dart';
 import 'route_label_badge.dart';
+import 'trip_step_tile.dart';
 
 const _blue = Color(0xFF1261A6);
 
@@ -24,10 +24,10 @@ class RouteDetailsSheet extends StatelessWidget {
   });
 
   final TripOption option;
+  final String label; // R01, R02... same label as the map and the card
   final VoidCallback onStart;
   final Color color; // the trip's map-line color (badge + ride circles)
   final bool discounted; // Student / Senior / PWD toggle
-  final String label;  
 
   String _peso(double value) =>
       '₱${value == value.roundToDouble() ? value.toStringAsFixed(0) : value.toStringAsFixed(2)}';
@@ -75,7 +75,7 @@ class RouteDetailsSheet extends StatelessWidget {
             ),
             const SizedBox(height: 20),
 
-            // Header: badges + duration + summary on the left, fare on the right.
+            // Header: label + duration + summary on the left, fare on the right.
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: _sidePad),
               child: Row(
@@ -85,13 +85,16 @@ class RouteDetailsSheet extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Wrap so many badges move to a new line, not overflow.
                         Wrap(
                           crossAxisAlignment: WrapCrossAlignment.center,
                           spacing: 8,
                           runSpacing: 6,
                           children: [
-                            RouteLabelBadge(label: label, color: color, fontSize: 14),
+                            RouteLabelBadge(
+                              label: label,
+                              color: color,
+                              fontSize: 14,
+                            ),
                             Text(
                               '${option.durationMinutes} min',
                               style: const TextStyle(
