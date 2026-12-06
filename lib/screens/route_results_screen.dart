@@ -5,7 +5,6 @@ import '../models/boarding_point.dart';
 import '../models/trip_option.dart';
 import '../providers/transit_provider.dart';
 import '../utils/app_theme.dart';
-import '../utils/route_finder.dart';
 import '../widgets/iloilo_map.dart';
 import '../widgets/route_details_sheet.dart';
 import '../widgets/suggested_routes_sheet.dart';
@@ -51,12 +50,9 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
   // Finds the trips for the current start/destination. Call inside setState when the screen is already showing.
   void _compute() {
     final transit = context.read<TransitProvider>();
-    _options = findTrips(
+    _options = transit.planTripFromPoints(
       origin: _origin,
       destination: _destination,
-      routes: transit.routes,
-      stopById: transit.stopById,
-      modeName: transit.modeName,
     );
     _buildMapData();
   }
