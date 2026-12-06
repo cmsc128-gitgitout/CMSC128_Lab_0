@@ -10,10 +10,10 @@ import 'package:provider/provider.dart';
 import '../providers/transit_provider.dart';
 import '../services/location_permission_service.dart';
 
-import '../widgets/ai_assistant_button.dart';
 import '../widgets/map_buttons.dart';
 import '../widgets/iloilo_map.dart';
 import '../widgets/search_pill.dart';
+import '../widgets/location_banner.dart';
 import 'plan_trip_screen.dart';
 
 class ExploreScreen extends StatefulWidget {
@@ -31,6 +31,7 @@ class ExploreScreenState extends State<ExploreScreen> {
   Position? _currentPosition;
   bool _locationAccessGranted = false;
   bool _isLocating = false;
+  bool _bannerDismissed = false;
 
   void setLocationAccessGranted(bool granted) {
     if (!mounted) return;
@@ -221,17 +222,6 @@ class ExploreScreenState extends State<ExploreScreen> {
             showLocationPuck: _locationAccessGranted,
           ),
         ), //pass livee data to map
-        // Map controls sit below the route sheet.
-        Align(
-          alignment: Alignment.bottomLeft,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: AiAssistantButton(
-              onPressed: () => _toast(context, 'TODO: open AI assistant'),
-            ),
-          ),
-        ),
-
         Align(
           alignment: Alignment.bottomRight,
           child: Padding(
@@ -245,15 +235,6 @@ class ExploreScreenState extends State<ExploreScreen> {
                   active: _currentPosition != null,
                   onPressed: _showMyLocation,
                 ),
-                const SizedBox(height: 12),
-                MapButton(
-                  icon: Icons.directions_outlined,
-                  tooltip: 'Directions',
-                  // Open the plan trip screen
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const PlanTripScreen()),
-                  ),
-                ),
               ],
             ),
           ),
@@ -263,15 +244,28 @@ class ExploreScreenState extends State<ExploreScreen> {
         SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 50, 16, 0),
-            child: SearchPill(
-              hint: 'Where to?',
-              readOnly: true, // tap target only; typing happens on the plan trip screen
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) =>
-                      PlanTripScreen(locEnabled: _currentPosition != null),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SearchPill(
+                  hint: 'Where to?',
+                  readOnly: true, // tap target only; typing happens on the plan trip screen
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          PlanTripScreen(locEnabled: _currentPosition != null),
+                    ),
+                  ),
                 ),
-              ),
+                // Location banner
+                if (!_locationAccessGranted && !_bannerDismissed) ...[
+                  const SizedBox(height: 10),
+                  LocationBanner(
+                    onTurnOn: widget.onRequestLocationAccess,
+                    onDismiss: () => setState(() => _bannerDismissed = true),
+                  ),
+                ],
+              ],
             ),
           ),
         ),

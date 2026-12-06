@@ -47,7 +47,7 @@ class SearchPill extends StatelessWidget {
               color: Color(0xFF5F6368),
             ),
 
-            icon: const Icon(Icons.search, size: 26, color: AppTheme.primary),
+            icon: const Icon(Icons.location_on, size: 26, color: AppTheme.destination),
             border: InputBorder.none,
             isDense: true,
             contentPadding: EdgeInsets.zero,
