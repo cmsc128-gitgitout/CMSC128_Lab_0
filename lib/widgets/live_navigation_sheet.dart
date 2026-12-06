@@ -5,28 +5,38 @@ import 'trip_bottom_sheet.dart';
 const _navigationBlue = Color(0xFF1261A6);
 const _jeepneyBlue = Color(0xFF101BFF);
 
+enum NavigationInstructionStyle { walking, transit }
+
 class LiveNavigationData {
   const LiveNavigationData({
     required this.destination,
     required this.instruction,
     required this.instructionDetail,
+    required this.instructionIcon,
     required this.stepNumber,
     required this.stepCount,
     required this.legs,
     required this.instructions,
+    required this.instructionStyle,
     required this.nextStepTitle,
     required this.nextStepDetail,
+    required this.nextStepIcon,
+    this.instructionHint,
   });
 
   final String destination;
   final String instruction;
   final String instructionDetail;
+  final String? instructionHint;
+  final IconData instructionIcon;
   final int stepNumber;
   final int stepCount;
   final List<NavigationLegSummary> legs;
   final List<NavigationInstruction> instructions;
+  final NavigationInstructionStyle instructionStyle;
   final String nextStepTitle;
   final String nextStepDetail;
+  final IconData nextStepIcon;
 }
 
 class NavigationLegSummary {
@@ -46,20 +56,27 @@ class NavigationInstruction {
     required this.icon,
     required this.label,
     this.isArrival = false,
+    this.detail,
+    this.isHighlighted = false,
+    this.isSectionHeading = false,
   });
 
   final IconData icon;
   final String label;
   final bool isArrival;
+  final String? detail;
+  final bool isHighlighted;
+  final bool isSectionHeading;
 }
 
 class LiveNavigationMockData {
   LiveNavigationMockData._();
 
-  static const current = LiveNavigationData(
+  static const walking = LiveNavigationData(
     destination: 'Diversion Road Stop',
     instruction: 'Walk to Diversion Road Stop',
     instructionDetail: 'Go to the main road sidewalk',
+    instructionIcon: Icons.directions_walk,
     stepNumber: 1,
     stepCount: 3,
     legs: [
@@ -82,7 +99,7 @@ class LiveNavigationMockData {
       ),
       NavigationInstruction(
         icon: Icons.north,
-        label: 'Continue along Diversion Road',
+        label: 'Continue from your location',
       ),
       NavigationInstruction(
         icon: Icons.location_on_outlined,
@@ -90,9 +107,67 @@ class LiveNavigationMockData {
         isArrival: true,
       ),
     ],
+    instructionStyle: NavigationInstructionStyle.walking,
     nextStepTitle: 'Jeepney to Jaro',
     nextStepDetail: 'Ride 10 min · ₱17 · 0 transfers',
+    nextStepIcon: Icons.directions_bus_filled,
   );
+
+  static const transit = LiveNavigationData(
+    destination: 'Diversion Road Stop',
+    instruction: 'Ride Leganes Jeep (P17)',
+    instructionDetail: 'Get off at Jaro Plaza',
+    instructionIcon: Icons.directions_bus_filled,
+    instructionHint: 'Look for the signboard “LEGANES”',
+    stepNumber: 2,
+    stepCount: 3,
+    legs: [
+      NavigationLegSummary(icon: Icons.directions_walk, label: '3 min'),
+      NavigationLegSummary(
+        icon: Icons.directions_bus,
+        label: '10 min',
+        isCurrent: true,
+      ),
+      NavigationLegSummary(icon: Icons.directions_walk, label: '2 min'),
+    ],
+    instructions: [
+      NavigationInstruction(
+        icon: Icons.radio_button_checked,
+        label: 'GET ON · Diversion Road Stop',
+        detail: 'Ride a jeep with “Leganes” on its signboard',
+        isHighlighted: true,
+      ),
+      NavigationInstruction(
+        icon: Icons.circle,
+        label: 'Landmarks along the route',
+        isSectionHeading: true,
+      ),
+      NavigationInstruction(
+        icon: Icons.circle,
+        label: 'You’ll see Injap Tower Hotel',
+      ),
+      NavigationInstruction(
+        icon: Icons.circle,
+        label: 'You’ll see Jollibee E. Lopez',
+      ),
+      NavigationInstruction(
+        icon: Icons.circle,
+        label: 'You’ll see SM Hypermarket Iloilo',
+      ),
+      NavigationInstruction(
+        icon: Icons.radio_button_checked,
+        label: 'GET OFF · Jaro Plaza',
+        detail: 'Confirm the alighting point with the driver.',
+        isArrival: true,
+      ),
+    ],
+    instructionStyle: NavigationInstructionStyle.transit,
+    nextStepTitle: 'Walk 2 min to Jaro Cathedral',
+    nextStepDetail: '0 transfers',
+    nextStepIcon: Icons.directions_walk,
+  );
+
+  static const current = transit;
 }
 
 class LiveNavigationBanner extends StatelessWidget {
@@ -104,61 +179,101 @@ class LiveNavigationBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final topInset = MediaQuery.paddingOf(context).top;
 
-    return Material(
-      color: _navigationBlue,
-      elevation: 5,
-      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(20)),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(16, topInset + 8, 16, 12),
-        child: Row(
-          children: [
-            Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(7),
-              ),
-              child: const Icon(
-                Icons.directions_walk,
-                size: 19,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    data.instruction,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Material(
+          color: _navigationBlue,
+          elevation: 5,
+          borderRadius: const BorderRadius.vertical(
+            bottom: Radius.circular(20),
+          ),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, topInset + 8, 16, 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(7),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    data.instructionDetail,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 10),
+                  child: Icon(
+                    data.instructionIcon,
+                    size: 19,
+                    color: _navigationBlue,
+                  ),
+                ),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        data.instruction,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        data.instructionDetail,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(
+                  Icons.navigation_outlined,
+                  size: 20,
+                  color: Colors.white70,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (data.instructionHint case final hint?)
+          Transform.translate(
+            offset: const Offset(0, -1),
+            child: Container(
+              width: double.infinity,
+              margin: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFA900),
+                borderRadius: BorderRadius.circular(8),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x26000000),
+                    blurRadius: 4,
+                    offset: Offset(0, 2),
                   ),
                 ],
               ),
+              child: Text(
+                hint,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Color(0xFF101828),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
-            const SizedBox(width: 8),
-            const Icon(
-              Icons.navigation_outlined,
-              size: 20,
-              color: Colors.white70,
-            ),
-          ],
-        ),
-      ),
+          ),
+      ],
     );
   }
 }
@@ -168,10 +283,12 @@ class LiveNavigationSheet extends StatelessWidget {
     super.key,
     required this.data,
     required this.onCancel,
+    this.onNextStep,
   });
 
   final LiveNavigationData data;
   final VoidCallback onCancel;
+  final VoidCallback? onNextStep;
 
   @override
   Widget build(BuildContext context) {
@@ -179,7 +296,7 @@ class LiveNavigationSheet extends StatelessWidget {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 7),
             child: Column(
               children: [
                 Row(
@@ -221,18 +338,24 @@ class LiveNavigationSheet extends StatelessWidget {
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
               children: [
                 for (final instruction in data.instructions)
-                  _InstructionRow(instruction: instruction),
+                  if (data.instructionStyle ==
+                      NavigationInstructionStyle.walking)
+                    _WalkingInstructionRow(instruction: instruction)
+                  else
+                    _InstructionRow(instruction: instruction),
               ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
             child: _NextStepCard(
               title: data.nextStepTitle,
               detail: data.nextStepDetail,
+              icon: data.nextStepIcon,
+              onTap: onNextStep,
             ),
           ),
         ],
@@ -248,32 +371,50 @@ class _LegProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final currentLegIndex = legs.indexWhere((leg) => leg.isCurrent);
+
     return Row(
       children: [
         for (var index = 0; index < legs.length; index++) ...[
           if (index > 0) ...[
-            const SizedBox(width: 5),
+            const SizedBox(width: 3),
             const Icon(Icons.chevron_right, size: 13, color: Color(0xFF98A2B3)),
-            const SizedBox(width: 5),
+            const SizedBox(width: 3),
           ],
-          Icon(
-            legs[index].icon,
-            size: 15,
-            color: legs[index].isCurrent
-                ? _navigationBlue
-                : const Color(0xFF667085),
-          ),
-          const SizedBox(width: 3),
-          Text(
-            legs[index].label,
-            style: TextStyle(
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            decoration: BoxDecoration(
               color: legs[index].isCurrent
-                  ? _navigationBlue
-                  : const Color(0xFF667085),
-              fontSize: 10,
-              fontWeight: legs[index].isCurrent
-                  ? FontWeight.w700
-                  : FontWeight.w500,
+                  ? const Color(0xFFD8E9FF)
+                  : index < currentLegIndex
+                  ? const Color(0xFFE2F8D8)
+                  : const Color(0xFFF2F4F7),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  legs[index].icon,
+                  size: 14,
+                  color: legs[index].isCurrent
+                      ? _navigationBlue
+                      : const Color(0xFF667085),
+                ),
+                const SizedBox(width: 3),
+                Text(
+                  legs[index].label,
+                  style: TextStyle(
+                    color: legs[index].isCurrent
+                        ? _navigationBlue
+                        : const Color(0xFF667085),
+                    fontSize: 10,
+                    fontWeight: legs[index].isCurrent
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -291,24 +432,142 @@ class _InstructionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = instruction.isArrival
         ? const Color(0xFF2367FF)
-        : const Color(0xFF344054);
+        : _navigationBlue;
 
+    return SizedBox(
+      height: instruction.isSectionHeading
+          ? 26
+          : instruction.detail == null
+          ? 26
+          : 43,
+      child: Row(
+        children: [
+          SizedBox(
+            width: 22,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(width: 2, color: const Color(0xFF1F52E0)),
+                if (!instruction.isSectionHeading)
+                  Container(
+                    width: instruction.isHighlighted || instruction.isArrival
+                        ? 9
+                        : 6,
+                    height: instruction.isHighlighted || instruction.isArrival
+                        ? 9
+                        : 6,
+                    decoration: BoxDecoration(
+                      color: instruction.isHighlighted
+                          ? const Color(0xFF1F52E0)
+                          : instruction.isArrival
+                          ? Colors.white
+                          : _navigationBlue,
+                      shape: BoxShape.circle,
+                      border: instruction.isArrival
+                          ? Border.all(color: const Color(0xFF1F52E0), width: 2)
+                          : null,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: instruction.isSectionHeading
+                ? Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Text(
+                      instruction.label,
+                      style: const TextStyle(
+                        color: Color(0xFF344054),
+                        fontSize: 9,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  )
+                : Container(
+                    padding: instruction.isHighlighted
+                        ? const EdgeInsets.symmetric(horizontal: 7, vertical: 4)
+                        : EdgeInsets.zero,
+                    decoration: instruction.isHighlighted
+                        ? BoxDecoration(
+                            color: const Color(0xFFE4F1FF),
+                            borderRadius: BorderRadius.circular(6),
+                          )
+                        : null,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          instruction.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: instruction.isHighlighted
+                                ? const Color(0xFF1F52E0)
+                                : instruction.isArrival
+                                ? color
+                                : const Color(0xFF475467),
+                            fontSize: 9,
+                            fontWeight:
+                                instruction.isHighlighted ||
+                                    instruction.isArrival
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                          ),
+                        ),
+                        if (instruction.detail != null)
+                          Text(
+                            instruction.detail!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Color(0xFF667085),
+                              fontSize: 8,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WalkingInstructionRow extends StatelessWidget {
+  const _WalkingInstructionRow({required this.instruction});
+
+  final NavigationInstruction instruction;
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      constraints: const BoxConstraints(minHeight: 39),
+      constraints: const BoxConstraints(minHeight: 41),
+      padding: const EdgeInsets.symmetric(vertical: 5),
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: Color(0xFFEAECF0))),
       ),
       child: Row(
         children: [
-          Icon(instruction.icon, size: 16, color: color),
-          const SizedBox(width: 11),
+          Icon(
+            instruction.icon,
+            size: 15,
+            color: instruction.isArrival
+                ? const Color(0xFF2367FF)
+                : const Color(0xFF475467),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
               instruction.label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: color,
+                color: instruction.isArrival
+                    ? const Color(0xFF2367FF)
+                    : const Color(0xFF101828),
                 fontSize: 10,
                 fontWeight: instruction.isArrival
                     ? FontWeight.w600
@@ -323,63 +582,79 @@ class _InstructionRow extends StatelessWidget {
 }
 
 class _NextStepCard extends StatelessWidget {
-  const _NextStepCard({required this.title, required this.detail});
+  const _NextStepCard({
+    required this.title,
+    required this.detail,
+    required this.icon,
+    required this.onTap,
+  });
 
   final String title;
   final String detail;
+  final IconData icon;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 45),
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE8F2FF),
+    return Material(
+      color: const Color(0xFFE8F2FF),
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.directions_bus_filled,
-            size: 18,
-            color: _jeepneyBlue,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+          child: Row(
+            children: [
+              Icon(
+                icon,
+                size: 18,
+                color: icon == Icons.directions_walk
+                    ? _navigationBlue
+                    : _jeepneyBlue,
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'NEXT STEP',
+                      style: TextStyle(
+                        color: _navigationBlue,
+                        fontSize: 8,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFF101828),
+                        fontSize: 9,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      detail,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFF475467),
+                        fontSize: 8,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, size: 16, color: _navigationBlue),
+            ],
           ),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'NEXT STEP',
-                  style: TextStyle(
-                    color: _navigationBlue,
-                    fontSize: 8,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFF101828),
-                    fontSize: 9,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  detail,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Color(0xFF475467), fontSize: 8),
-                ),
-              ],
-            ),
-          ),
-          const Icon(Icons.chevron_right, size: 16, color: _navigationBlue),
-        ],
+        ),
       ),
     );
   }
