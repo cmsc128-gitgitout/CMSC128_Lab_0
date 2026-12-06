@@ -4,6 +4,7 @@ import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 import '../services/geocoding_service.dart';
 import '../utils/app_theme.dart';
 import '../widgets/iloilo_map.dart';
+import '../widgets/pin_sheet.dart';
 
 // Choose on map screen: the user pans the map under a fixed pin at the center.
 // On confirm, the map's center coordinates are returned to the caller via Navigator.pop.
@@ -66,10 +67,11 @@ class _ChooseOnMapScreenState extends State<ChooseOnMapScreen> {
     return null;
   }
 
-  @override
+    @override
   Widget build(BuildContext context) {
+    final isStart = widget.isStart;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Choose on map')),
       body: Stack(
         children: [
           // Layer 1: map (bounds and style are set inside IloiloMap)
@@ -80,46 +82,97 @@ class _ChooseOnMapScreenState extends State<ChooseOnMapScreen> {
 
           // Layer 2: fixed center pin. 
           // IgnorePointer lets touches pass thru to the map so panning still works under the pin.
+          // Tip of the pin sits on the exact map center.
           IgnorePointer(
             child: Center(
-              child: widget.isStart
-                ? Container(
-                  width: 20,
-                  height: 20,
-                  decoration: BoxDecoration(
-                    color: AppTheme.primary,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 3),
-                    boxShadow: const [BoxShadow(blurRadius: 4, color: Colors.black)],
-                  ),
-                )
-                // Tip of the pin sits on the exact map center
-                : const Padding(
-                    padding: EdgeInsets.only(bottom: 48),
-                    child: Icon(Icons.location_on, size: 48, color: AppTheme.destination),
-                  ),
-            ),
-          ),
-
-          // Layer 3: confirm button pinned to the bottom
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 24,
-            child: SafeArea(
-              child: FilledButton(
-                onPressed: _loading ? null : _confirm,
-                child: _loading
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Confirm location'),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 48),
+                child: Icon(
+                  Icons.location_on,
+                  size: 48,
+                  color: isStart ? AppTheme.primary : AppTheme.destination,
+                ),
               ),
             ),
           ),
+
+          // Layer 3: floating instruction card with the back button
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: _PinHeader(
+                  title: isStart ? 'Pin your start location' : 'Pin your destination',
+                ),
+              ),
+            ),
+          ),
+
+          // Layer 4: bottom sheet with the confirm button
+          // TODO: pass name / address once the pinned place is looked up live.
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: PinSheet(
+              isStart: isStart,
+              confirmLabel: isStart ? 'Confirm start location' : 'Confirm destination',
+              loading: _loading,
+              onConfirm: _confirm,
+            ),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+// Floating card at the top: back arrow, title and a one-line instruction.
+class _PinHeader extends StatelessWidget {
+  const _PinHeader({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      elevation: 4,
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 8, 16, 8),
+        child: Row(
+          children: [
+            IconButton(
+              icon: const Icon(Icons.arrow_back),
+              tooltip: 'Back',
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.primary,
+                    ),
+                  ),
+                  const Text(
+                    'Pan and zoom the map under pin',
+                    style: TextStyle(fontSize: 13, color: AppTheme.mutedText),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
