@@ -8,6 +8,7 @@ import '../services/transit_service.dart';
 import '../models/trip_option.dart';
 
 import '../utils/route_finder.dart';
+import '../utils/trip_planner.dart'; 
 
 // Holds the loaded transit data and notifies the UI when it changes.
 class TransitProvider extends ChangeNotifier {
@@ -328,5 +329,26 @@ class TransitProvider extends ChangeNotifier {
         modeName: modeName,
       );
     }
+  // all boarding points so the planner can look for stops near a map point
+  List<BoardingPoint> get allStops => _points.values.toList();
+
+  // same as planTrip but adds walk legs at the start and end
+  List<TripOption> planTripFromPoints({
+    required BoardingPoint origin,
+    required BoardingPoint destination,
+  }) {
+    return findTripsFromPoints(
+      originLat: origin.lat,
+      originLng: origin.lng,
+      destinationLat: destination.lat,
+      destinationLng: destination.lng,
+      originName: origin.name,
+      destinationName: destination.name,
+      allStops: allStops,
+      routes: _routes,
+      stopById: stopById,
+      modeName: modeName,
+    );
+  }
 
 }
