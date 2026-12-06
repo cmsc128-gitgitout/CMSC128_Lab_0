@@ -2,16 +2,21 @@ import 'package:flutter/material.dart';
 
 import '../models/trip_option.dart';
 import '../utils/trip_colors.dart';
+import 'route_label_badge.dart';
 
 class SuggestedRoutesSheet extends StatefulWidget {
   const SuggestedRoutesSheet({
     super.key,
     required this.options,
     required this.onSelected,
+    this.discounted = false,
+    this.onDiscountedChanged,
   });
 
   final List<TripOption> options; // must not be empty (the screen checks)
   final ValueChanged<TripOption> onSelected;
+  final bool discounted; // Student / Senior / PWD toggle (owned by the screen)
+  final ValueChanged<bool>? onDiscountedChanged;
 
   @override
   State<SuggestedRoutesSheet> createState() => _SuggestedRoutesSheetState();
@@ -22,6 +27,9 @@ class _SuggestedRoutesSheetState extends State<SuggestedRoutesSheet> {
 
   int _selectedSort = 0;
 
+  double _fareOf(TripOption o) =>
+      widget.discounted ? o.discountedFare : o.fare;
+
   int _byTime(TripOption a, TripOption b) =>
       a.durationMinutes.compareTo(b.durationMinutes);
 
@@ -30,7 +38,7 @@ class _SuggestedRoutesSheetState extends State<SuggestedRoutesSheet> {
     switch (_selectedSort) {
       case 1: // Cheapest: fare, ties by duration
         list.sort((a, b) {
-          final c = a.fare.compareTo(b.fare);
+          final c = _fareOf(a).compareTo(_fareOf(b));
           return c != 0 ? c : _byTime(a, b);
         });
       case 2: // Fewest transfers: transfers, ties by duration
@@ -101,10 +109,53 @@ class _SuggestedRoutesSheetState extends State<SuggestedRoutesSheet> {
                 ],
               ),
               const SizedBox(height: 12),
+              Row(
+                children: [
+                  Text(
+                    '${sorted.length} routes found',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const Spacer(),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: const [
+                      Text(
+                        'Discounted Fare',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        'Student / Senior / PWD',
+                        style: TextStyle(
+                          fontSize: 9,
+                          color: Color(0xFF667085),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 8),
+                  Switch(
+                    value: widget.discounted,
+                    activeTrackColor: const Color(0xFF1261A6),
+                    onChanged: widget.onDiscountedChanged,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
               for (final option in sorted)
                 _RouteOptionCard(
                   option: option,
+                  // Always the index in the original list (not the sorted
+                  // position) so label and color stay tied to the same trip
+                  // as the map when the sort changes.
+                  label: tripLabel(widget.options.indexOf(option)),
                   color: tripColor(widget.options.indexOf(option)),
+                  fare: _fareOf(option),
                   onTap: () => _select(option),
                 ),
             ],
@@ -165,25 +216,39 @@ class _SortOption extends StatelessWidget {
 class _RouteOptionCard extends StatelessWidget {
   const _RouteOptionCard({
     required this.option,
+    required this.label,
+    required this.fare,
     required this.color,
     required this.onTap,
   });
 
   final TripOption option;
+  final String label; // R01, R02... same as the chip on the map
+  final double fare; // already discounted or regular
   final Color color; // accent stripe, matches the line on the map
   final VoidCallback onTap;
 
   String _peso(double v) =>
       '₱${v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2)}';
 
+  // Card title: the route's name for a direct ride, otherwise
+  // "first boarding stop to last drop-off" for trips with transfers.
+  String get _title {
+    final rides = option.legs.where((l) => !l.isWalk).toList();
+    if (rides.isEmpty) return '';
+    if (rides.length == 1) return rides.first.routeName;
+    return '${rides.first.from.name} to ${rides.last.to.name}';
+  }
+
+  // "15 min · 6.2 km · 0 transfers" (km hidden when the data has no length)
+  String get _details => [
+        '${option.durationMinutes} min',
+        if (option.distanceKm > 0) '${option.distanceKm.toStringAsFixed(1)} km',
+        option.transfers == 1 ? '1 transfer' : '${option.transfers} transfers',
+      ].join(' · ');
+
   @override
   Widget build(BuildContext context) {
-    // Km is hidden when the data has no length_km (distance would be 0).
-    final details = [
-      if (option.distanceKm > 0) '${option.distanceKm.toStringAsFixed(1)} km',
-      '${option.transfers} transfers',
-    ].join(' · ');
-
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
@@ -215,16 +280,22 @@ class _RouteOptionCard extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            Text(
-                              '${option.durationMinutes} min',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
+                            RouteLabelBadge(label: label, color: color),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
-                            const Spacer(),
+                            const SizedBox(width: 8),
                             Text(
-                              _peso(option.fare),
+                              _peso(fare),
                               style: const TextStyle(
                                 color: Color(0xFF1261A6),
                                 fontSize: 15,
@@ -239,9 +310,9 @@ class _RouteOptionCard extends StatelessWidget {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 4),
                         Text(
-                          details,
+                          _details,
                           style: const TextStyle(
                             fontSize: 12,
                             color: Color(0xFF475467),
@@ -268,9 +339,13 @@ class _RouteLegs extends StatelessWidget {
   final List<TripLeg> legs;
 
   static const _rideColor = Color(0xFF1261A6);
+  static const _walkColor = Color(0xFFB0B7C3);
 
-  String _label(TripLeg leg) =>
-      leg.modeName.isEmpty ? leg.routeNo : '${leg.modeName}, ${leg.routeNo}';
+  // Mode only ("Jeep", "E-bus"); the route number now lives in the step tiles.
+  String _label(TripLeg leg) {
+    if (leg.isWalk) return 'Walk';
+    return leg.modeName.isEmpty ? leg.routeNo : leg.modeName;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -280,7 +355,7 @@ class _RouteLegs extends StatelessWidget {
         for (var i = 0; i < legs.length; i++) ...[
           if (i > 0) const SizedBox(width: 4),
           Expanded(
-            flex: 3,
+            flex: legs[i].isWalk ? 2 : 4, // walks are shorter bars than rides
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -289,7 +364,7 @@ class _RouteLegs extends StatelessWidget {
                   height: 4,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: _rideColor,
+                      color: legs[i].isWalk ? _walkColor : _rideColor,
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),

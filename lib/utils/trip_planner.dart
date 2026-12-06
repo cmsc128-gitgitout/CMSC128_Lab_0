@@ -72,7 +72,7 @@ TripOption _addWalkLegs({
     legs: allLegs,
     durationMinutes: totalMinutes,
     fare: rideOnlyTrip.fare, // walking is free
-    studentFare: rideOnlyTrip.studentFare,
+    discountedFare: rideOnlyTrip.discountedFare,
   );
 }
 
