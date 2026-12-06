@@ -218,7 +218,6 @@ class ExploreScreenState extends State<ExploreScreen> {
         Positioned.fill(
           child: IloiloMap(
             key: _mapKey,
-            routes: routes,
             showLocationPuck: _locationAccessGranted,
           ),
         ), //pass livee data to map

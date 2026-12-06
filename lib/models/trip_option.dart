@@ -59,13 +59,13 @@ class TripOption {
     required this.legs,
     required this.durationMinutes,
     required this.fare,
-    required this.studentFare,
+    required this.discountedFare,
   });
 
   final List<TripLeg> legs;
   final int durationMinutes; // rides + estimated wait at each transfer
   final double fare;
-  final double studentFare;
+  final double discountedFare;
 
   // for transfers exclude walk
   int get transfers {

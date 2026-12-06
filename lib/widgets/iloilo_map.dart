@@ -11,9 +11,18 @@ import '../models/transit_route.dart';
 
 /// A line to draw on the map. [coordinates] are [lng, lat].
 class MapLine {
-  const MapLine({required this.coordinates, required this.colorHex});
+  const MapLine({
+    required this.coordinates,
+    required this.colorHex,
+    this.dashed = false,
+    this.offset = 0,
+    this.label,
+  });
   final List<List<double>> coordinates;
-  final String colorHex; // e.g. '#1261A6'
+  final String colorHex;
+  final bool dashed;
+  final double offset; // sideways shift in pixels (0 = on the road)
+  final String? label; // e.g. "R10", drawn on the line when set
 }
 
 /// A dot on the map.
@@ -67,21 +76,29 @@ class IloiloMapState extends State<IloiloMap> {
   static const _routesLayer = 'routes-line';
   static const _linesSource = 'other-lines-source';
   static const _linesLayer = 'other-lines-layer';
+  static const _dashedSource = 'dashed-lines-source';
+  static const _dashedLayer = 'dashed-lines-layer';
   static const _highlightSource = 'highlight-source';
   static const _highlightLayer = 'highlight-layer';
+  static const _labelsSource = 'labels-source';
+  static const _labelsLayer = 'labels-layer';
   static const _markersSource = 'markers-source';
   static const _markersLayer = 'markers-layer';
 
   static const _allLayers = [
     _routesLayer,
     _linesLayer,
+    _dashedLayer,
     _highlightLayer,
+    _labelsLayer,
     _markersLayer,
   ];
   static const _allSources = [
     _routesSource,
     _linesSource,
+    _dashedSource,
     _highlightSource,
+    _labelsSource,
     _markersSource,
   ];
 
@@ -179,7 +196,7 @@ class IloiloMapState extends State<IloiloMap> {
         if (l.coordinates.length >= 2)
           {
             'type': 'Feature',
-            'properties': {'color': l.colorHex},
+            'properties': {'color': l.colorHex, 'offset': l.offset},
             'geometry': {'type': 'LineString', 'coordinates': l.coordinates},
           },
     ],
@@ -199,6 +216,59 @@ class IloiloMapState extends State<IloiloMap> {
         },
     ],
   });
+
+  // Point at [fraction] (0..1) of the line's length, in [lng, lat].
+  List<double> _pointAlong(List<List<double>> c, double fraction) {
+    double seg(int i) {
+      final dx = c[i][0] - c[i - 1][0];
+      final dy = c[i][1] - c[i - 1][1];
+      return sqrt(dx * dx + dy * dy);
+    }
+
+    var total = 0.0;
+    for (var i = 1; i < c.length; i++) {
+      total += seg(i);
+    }
+    final target = total * fraction;
+    var walked = 0.0;
+    for (var i = 1; i < c.length; i++) {
+      final s = seg(i);
+      if (s > 0 && walked + s >= target) {
+        final t = (target - walked) / s;
+        return [
+          c[i - 1][0] + (c[i][0] - c[i - 1][0]) * t,
+          c[i - 1][1] + (c[i][1] - c[i - 1][1]) * t,
+        ];
+      }
+      walked += s;
+    }
+    return c.last;
+  }
+
+  String _labelsGeoJson(List<MapLine> lines) {
+    final labeled = lines
+        .where((l) => l.label != null && l.coordinates.length >= 2)
+        .toList();
+    return jsonEncode({
+      'type': 'FeatureCollection',
+      'features': [
+        for (var i = 0; i < labeled.length; i++)
+          {
+            'type': 'Feature',
+            'properties': {
+              'label': labeled[i].label,
+              'color': labeled[i].colorHex,
+            },
+            'geometry': {
+              'type': 'Point',
+              // stagger along the line so labels on shared roads don't stack
+              'coordinates':
+                  _pointAlong(labeled[i].coordinates, 0.25 + (i % 3) * 0.25),
+            },
+          },
+      ],
+    });
+  }
 
   // ---------------------------------------------------------------------
   // Drawing
@@ -243,19 +313,40 @@ class IloiloMapState extends State<IloiloMap> {
         );
       }
 
-      // 3. Other options (grey, underneath).
-      if (widget.lines.isNotEmpty) {
+      // 3. Other options / selected trip: solid lines, then dashed walks.
+      final solidLines = widget.lines.where((l) => !l.dashed).toList();
+      final dashedLines = widget.lines.where((l) => l.dashed).toList();
+
+      if (solidLines.isNotEmpty) {
         await style.addSource(
-          GeoJsonSource(id: _linesSource, data: _linesGeoJson(widget.lines)),
+          GeoJsonSource(id: _linesSource, data: _linesGeoJson(solidLines)),
         );
         await style.addLayer(
           LineLayer(
             id: _linesLayer,
             sourceId: _linesSource,
             lineColorExpression: ['get', 'color'],
+            lineOffsetExpression: ['coalesce', ['get', 'offset'], 0],
             lineWidth: 4.0,
             lineCap: LineCap.ROUND,
             lineJoin: LineJoin.ROUND,
+          ),
+        );
+      }
+
+      if (dashedLines.isNotEmpty) {
+        await style.addSource(
+          GeoJsonSource(id: _dashedSource, data: _linesGeoJson(dashedLines)),
+        );
+        await style.addLayer(
+          LineLayer(
+            id: _dashedLayer,
+            sourceId: _dashedSource,
+            lineColorExpression: ['get', 'color'],
+            lineWidth: 4.0,
+            lineCap: LineCap.BUTT,
+            lineJoin: LineJoin.ROUND,
+            lineDasharray: [1.5, 1.5],
           ),
         );
       }
@@ -274,6 +365,28 @@ class IloiloMapState extends State<IloiloMap> {
             lineWidth: 6.0,
             lineCap: LineCap.ROUND,
             lineJoin: LineJoin.ROUND,
+          ),
+        );
+      }
+
+      // 4b. Route labels (R01, R02...) so routes don't rely on color alone.
+      final hasLabels = widget.lines.any((l) => l.label != null);
+      if (hasLabels) {
+        await style.addSource(
+          GeoJsonSource(id: _labelsSource, data: _labelsGeoJson(widget.lines)),
+        );
+        await style.addLayer(
+          SymbolLayer(
+            id: _labelsLayer,
+            sourceId: _labelsSource,
+            textFieldExpression: ['get', 'label'],
+            textSize: 13.0,
+            textColor: 0xFFFFFFFF,
+            textHaloColorExpression: ['get', 'color'],
+            textHaloWidth: 3.0,
+            textFont: ['DIN Pro Bold', 'Arial Unicode MS Bold'],
+            textAllowOverlap: true,
+            textIgnorePlacement: true,
           ),
         );
       }

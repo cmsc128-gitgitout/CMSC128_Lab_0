@@ -4,12 +4,14 @@ import '../models/boarding_point.dart';
 import '../models/transit_route.dart';
 import '../models/trip_option.dart';
 
-
-// PLACEHOLDER until the backend defines a fare rule.
 double fareForRide(TransitRoute r) => r.minFare;
 
-// PLACEHOLDER until the backend defines a fare rule.
-double studentFareFor(double regular) => regular;
+// Student / Senior / PWD discount on regular fares.
+const double discountRate = 0.20;
+
+// Discounted version of one regular fare (kept to 2 decimals).
+double discountedFareFor(double regular) =>
+    (regular * (1 - discountRate) * 100).round() / 100;
 
 // ---------------------------------------------------------------------------
 // Distance helper
@@ -189,12 +191,15 @@ TripOption _buildOption(
 
   final duration = legs.fold<int>(0, (sum, l) => sum + l.minutes);
   final fare = legs.fold<double>(0, (sum, l) => sum + l.fare);
+  // discount each ride, then add up, so the total always equals the per-ride fares shown in the details sheet
+  final discountedFare =
+      legs.fold<double>(0, (sum, l) => sum + discountedFareFor(l.fare));
 
   return TripOption(
     legs: legs,
     durationMinutes: duration,
     fare: fare,
-    studentFare: studentFareFor(fare),
+    discountedFare: discountedFare,
   );
 }
 

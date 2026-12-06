@@ -31,6 +31,7 @@ class RouteResultsScreen extends StatefulWidget {
 class _RouteResultsScreenState extends State<RouteResultsScreen> {
   static const _startHex = '#1261A6';
   static const _endHex = '#D32F2F';
+  static const _walkHex = '#667085';
 
   late BoardingPoint _origin;
   late BoardingPoint _destination;
@@ -39,6 +40,9 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
   TripOption? _selectedOption;
   bool _isNavigating = false;
   int _navigationStep = 0;
+
+  // Student / Senior / PWD toggle
+  bool _discounted = false;
 
   // Map lines and stop markers for the current selection.
   List<MapLine> _lines = const [];
@@ -64,18 +68,48 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
 
   void _buildMapData() {
     final selected = _selectedOption;
-    _lines = selected == null
-        ? [
-            for (var i = _options.length - 1; i >= 0; i--)
-              MapLine(coordinates: _options[i].path, colorHex: tripColorHex(i)),
-          ]
-        : [
-            MapLine(
-              coordinates: selected.path,
-              colorHex: tripColorHex(_options.indexOf(selected)),
-            ),
-          ];
+
+    // Same color as the selected trip's card stripe.
+    final selectedHex =
+        selected == null ? null : tripColorHex(_options.indexOf(selected));
+
+    if (selected == null) {
+      // Spread the trips side by side so shared roads don't overlap.
+      const gap = 4.0; // match the line width
+      final count = _options.length;
+      _lines = [
+        for (var i = _options.length - 1; i >= 0; i--)
+          MapLine(
+            coordinates: _options[i].path,
+            colorHex: tripColorHex(i),
+            offset: (i - (count - 1) / 2) * gap,
+            label: tripLabel(i),
+          ),
+      ];
+    } else {
+      // Selected: rides solid in the trip color, walks dashed grey.
+      _lines = [
+        for (final leg in selected.legs)
+          MapLine(
+            coordinates: leg.path,
+            colorHex: leg.isWalk ? _walkHex : selectedHex!,
+            dashed: leg.isWalk,
+          ),
+      ];
+    }
+
+    // Transfer markers: where each ride ends, except the last ride.
+    final rides = selected == null
+        ? <TripLeg>[]
+        : selected.legs.where((l) => !l.isWalk).toList();
+
     _markers = [
+      for (var i = 0; i < rides.length - 1; i++)
+        MapMarker(
+          lat: rides[i].to.lat,
+          lng: rides[i].to.lng,
+          colorHex: selectedHex!,
+        ),
       MapMarker(lat: _origin.lat, lng: _origin.lng, colorHex: _startHex),
       MapMarker(
         lat: _destination.lat,
@@ -97,6 +131,11 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
       _selectedOption = null;
       _buildMapData();
     });
+  }
+
+  void _setDiscounted(bool value) {
+    if (value == _discounted) return;
+    setState(() => _discounted = value);
   }
 
   void _swap() {
@@ -217,7 +256,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
               left: 0,
               right: 0,
               bottom: 0,
-              height: size.height * (_isNavigating ? 0.48 : 0.55),
+              height: size.height * (_isNavigating ? 0.48 : 0.52),
               child: _isNavigating
                   ? LiveNavigationSheet(
                       data: navigationData,
@@ -229,16 +268,20 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                     )
                   : RouteDetailsSheet(
                       option: selectedOption,
+                      label: tripLabel(_options.indexOf(selectedOption)),
+                      color: tripColor(_options.indexOf(selectedOption)),
+                      discounted: _discounted,
                       onStart: _startNavigation,
                     ),
             )
           else
             Positioned.fill(
               child: SuggestedRoutesSheet(
-                // New options = fresh sheet (selection and sort reset).
                 key: ObjectKey(_options),
                 options: _options,
                 onSelected: _selectOption,
+                discounted: _discounted,
+                onDiscountedChanged: _setDiscounted,
               ),
             ),
         ],
