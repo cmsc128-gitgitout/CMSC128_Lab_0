@@ -10,7 +10,6 @@ import 'package:provider/provider.dart';
 import '../providers/transit_provider.dart';
 import '../services/location_permission_service.dart';
 
-import '../widgets/ai_assistant_button.dart';
 import '../widgets/map_buttons.dart';
 import '../widgets/iloilo_map.dart';
 import '../widgets/search_pill.dart';
@@ -223,17 +222,6 @@ class ExploreScreenState extends State<ExploreScreen> {
             showLocationPuck: _locationAccessGranted,
           ),
         ), //pass livee data to map
-        // Map controls sit below the route sheet.
-        Align(
-          alignment: Alignment.bottomLeft,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: AiAssistantButton(
-              onPressed: () => _toast(context, 'TODO: open AI assistant'),
-            ),
-          ),
-        ),
-
         Align(
           alignment: Alignment.bottomRight,
           child: Padding(
