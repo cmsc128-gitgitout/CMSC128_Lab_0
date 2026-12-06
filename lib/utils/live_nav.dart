@@ -1,0 +1,219 @@
+// live nav helpers
+// note:
+
+import 'walk_helper.dart';
+
+// stores which point on the route we're closest to and how far off-path we are
+class PathSnap {
+  const PathSnap({
+    required this.closestPointIndex,
+    required this.distanceFromPathMeters,
+  });
+
+  final int closestPointIndex;
+  final double distanceFromPathMeters;
+}
+
+// holds the two halves of the route line so the map can gray out what we passed
+class SplitPath {
+  const SplitPath({
+    required this.traveledCoordinates,
+    required this.remainingCoordinates,
+  });
+
+  final List<List<double>> traveledCoordinates;
+  final List<List<double>> remainingCoordinates;
+}
+
+// holds the remaining distance and estimated time left for the current leg
+class RemainingProgress {
+  const RemainingProgress({
+    required this.remainingMeters,
+    required this.estimatedMinutesLeft,
+  });
+
+  final double remainingMeters;
+  final int estimatedMinutesLeft;
+}
+
+// finds the closest route point to the user's current GPS
+// only checks forward from previousPointIndex so we don't jump backward on loops
+PathSnap snapToPath({
+  required List<List<double>> routeCoordinates,
+  required double userLatitude,
+  required double userLongitude,
+  required int previousPointIndex,
+  int maxPointsToLookAhead = 50,
+}) {
+  // return early if the route has no points so we don't crash on an empty list
+  if (routeCoordinates.isEmpty) {
+    return const PathSnap(
+      closestPointIndex: 0,
+      distanceFromPathMeters: double.infinity,
+    );
+  }
+
+  final int finalRouteIndex = routeCoordinates.length - 1;
+
+  // starting indexshould stay within list bounds
+  int searchStartIndex = previousPointIndex;
+  if (searchStartIndex < 0) {
+    searchStartIndex = 0;
+  }
+  if (searchStartIndex > finalRouteIndex) {
+    searchStartIndex = finalRouteIndex;
+  }
+
+  //so that it keeps going forward also handles uturn in cases where the next point is like in front and without this next point picked will be the shprtest distance which is wrong
+  int searchEndIndex = searchStartIndex + maxPointsToLookAhead;
+  if (searchEndIndex > finalRouteIndex) {
+    searchEndIndex = finalRouteIndex;
+  }
+
+  int closestIndexFound = searchStartIndex;
+  double shortestDistanceMeters = double.infinity;
+
+  // loop through the points ahead and pick whichever one is nearest
+  for (int currentIndex = searchStartIndex; currentIndex <= searchEndIndex; currentIndex++) {
+    final List<double> routePoint = routeCoordinates[currentIndex];
+    final double pointLongitude = routePoint[0]; 
+    final double pointLatitude = routePoint[1];
+
+    final double distanceToPointMeters = haversineMeters(
+      userLatitude,
+      userLongitude,
+      pointLatitude,
+      pointLongitude,
+    );
+
+    if (distanceToPointMeters < shortestDistanceMeters) {
+      shortestDistanceMeters = distanceToPointMeters;
+      closestIndexFound = currentIndex;
+    }
+  }
+
+  return PathSnap(
+    closestPointIndex: closestIndexFound,
+    distanceFromPathMeters: shortestDistanceMeters,
+  );
+}
+
+//cuts the route at our current point so we can draw traveled vs remaining paths
+SplitPath splitLegPath({
+  required List<List<double>> routeCoordinates,
+  required double userLatitude,
+  required double userLongitude,
+  required int snappedPointIndex,
+}) {
+  if (routeCoordinates.isEmpty) {
+    return const SplitPath(
+      traveledCoordinates: [],
+      remainingCoordinates: [],
+    );
+  }
+
+  final int finalRouteIndex = routeCoordinates.length - 1;
+
+  // clamp the index just in case it's out of range
+  int clampedSnapIndex = snappedPointIndex;
+  if (clampedSnapIndex < 0) {
+    clampedSnapIndex = 0;
+  }
+  if (clampedSnapIndex > finalRouteIndex) {
+    clampedSnapIndex = finalRouteIndex;
+  }
+
+  // everything from the start up to curr loc
+  final List<List<double>> traveledCoordinates = routeCoordinates.sublist(
+    0,
+    clampedSnapIndex + 1,
+  );
+
+  // start the remaining line directly on the user's live gps loc  then connect back to the rest of the mapbox route points
+  final List<List<double>> remainingCoordinates = <List<double>>[
+    [userLongitude, userLatitude],
+    ...routeCoordinates.sublist(clampedSnapIndex + 1),
+  ];
+
+  return SplitPath(
+    traveledCoordinates: traveledCoordinates,
+    remainingCoordinates: remainingCoordinates,
+  );
+}
+
+// adds up the meters fro current snapped point to the end of the leg and converts that distance into an ETA in minutes
+RemainingProgress calculateRemainingProgress({
+  required List<List<double>> routeCoordinates,
+  required double userLatitude,
+  required double userLongitude,
+  required int snappedPointIndex,
+  required bool isWalkingLeg,
+}) {
+  if (routeCoordinates.isEmpty) {
+    return const RemainingProgress(
+      remainingMeters: 0,
+      estimatedMinutesLeft: 0,
+    );
+  }
+  final int finalRouteIndex = routeCoordinates.length - 1;
+
+  // keep point index within valid list bounds so  app donut crash
+  int safeCurrentIndex = snappedPointIndex;
+  if (safeCurrentIndex < 0) {
+    safeCurrentIndex = 0;
+  }
+  if (safeCurrentIndex > finalRouteIndex) {
+    safeCurrentIndex = finalRouteIndex;
+  }
+
+  double totalRemainingMeters = 0;
+
+  //distance from the user's live gps to the next point ahead
+  final int nextPointIndex = safeCurrentIndex + 1;
+  if (nextPointIndex <= finalRouteIndex) {
+    final List<double> nextRoutePoint = routeCoordinates[nextPointIndex];
+    totalRemainingMeters += haversineMeters(
+      userLatitude,
+      userLongitude,
+      nextRoutePoint[1],
+      nextRoutePoint[0],
+    );
+  } else {
+    // if we are already on the final point, measure straight from the user to that destination which keeps remaining distance accurate till user actually steps onto the endpoint
+    final List<double> lastRoutePoint = routeCoordinates[finalRouteIndex];
+    totalRemainingMeters += haversineMeters(
+      userLatitude,
+      userLongitude,
+      lastRoutePoint[1],
+      lastRoutePoint[0],
+    );
+  }
+  
+
+  // add up the distances between all remaining points along the road
+  for (int currentIndex = nextPointIndex; currentIndex < finalRouteIndex; currentIndex++) {
+    final List<double> firstPoint = routeCoordinates[currentIndex];
+    final List<double> secondPoint = routeCoordinates[currentIndex + 1];
+
+    totalRemainingMeters += haversineMeters(
+      firstPoint[1],
+      firstPoint[0],
+      secondPoint[1],
+      secondPoint[0],
+    );
+  }
+
+  // estimate only average speeds: 1.3 m/s walking, 5.5 m/s (~20 km/h) ride
+  final double averageSpeedMetersPerSecond = isWalkingLeg ? 1.3 : 5.5;
+  final double remainingSeconds = totalRemainingMeters / averageSpeedMetersPerSecond;
+
+  // round up secs to min
+  final int estimatedMinutesLeft = totalRemainingMeters <= 15
+      ? 0
+      : (remainingSeconds / 60).ceil();
+
+  return RemainingProgress(
+    remainingMeters: totalRemainingMeters,
+    estimatedMinutesLeft: estimatedMinutesLeft,
+  );
+}
