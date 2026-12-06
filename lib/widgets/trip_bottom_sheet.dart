@@ -10,7 +10,7 @@ class TripBottomSheet extends StatelessWidget {
     return Material(
       color: Colors.white,
       elevation: 12,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       clipBehavior: Clip.antiAlias,
       child: SafeArea(
         top: false,
@@ -20,7 +20,7 @@ class TripBottomSheet extends StatelessWidget {
               padding: const EdgeInsets.only(top: 8, bottom: 8),
               child: Center(
                 child: Container(
-                  width: 36,
+                  width: 48,
                   height: 4,
                   decoration: BoxDecoration(
                     color: const Color(0xFFD4D9E0),
