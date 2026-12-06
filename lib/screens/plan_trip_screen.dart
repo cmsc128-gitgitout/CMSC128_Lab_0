@@ -35,13 +35,13 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   _Field _active = _Field.destination;
 
   // Stops the user picked for each field
-  // null when field is empty or its text was typed by hand (or is "Your location")
+  // null when field is empty or its text was typed by hand (or is "Your Location")
   // TODO: widen to a shared place model so map pins and the user's current location can be stored too.
   BoardingPoint? _origin;
   BoardingPoint? _destination;
 
   // Text shown in the start field when the user's location is used
-  static const _currentLocLabel = 'Your location';
+  static const _currentLocLabel = 'Your Location';
 
   // Runs once when the screen opens. 
   // Sets up the listeners that keep _active in sync with whichever field has focus.
@@ -82,6 +82,11 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   // Controller of the field the user is currently editing.
   TextEditingController get _activeCtrl =>
       _active == _Field.origin ? _originCtrl : _destCtrl;
+
+  // True when both fields hold the same picked stop.
+  // Shows the inline error and blocks the results screen; clears itself as soon as either field changes.
+  bool get _sameStops =>
+      _origin != null && _destination != null && _origin!.id == _destination!.id;
 
   // Sets a field's text and keeps the cursor at the end (Assigning controller.text directly can reset the cursor position)
   void _setText(TextEditingController ctrl, String text) {
@@ -128,6 +133,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       _destFocus.requestFocus();
     } else if (filled == _Field.destination && _originCtrl.text.isEmpty) {
       _originFocus.requestFocus();
+    } else if (_sameStops) {
+      _destFocus.requestFocus();
     } else {
       FocusScope.of(context).unfocus();
       _maybeShowRoutes();
@@ -140,14 +147,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     final destination = _destination;
     if (origin == null || destination == null) return;
 
-    if (origin.id == destination.id) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Start and destination are the same')),
-        );
-      return;
-    }
+    if (_sameStops) return; // the inline banner explains why
     
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -216,6 +216,21 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     _focusNextEmpty(target);
   }
 
+  // "Use my current location".
+  void _useCurrentLocation() {
+    // Location already on: just refill the start.
+    if (widget.locEnabled) {
+      setState(() {
+        _setText(_originCtrl, _currentLocLabel);
+        _origin = null;
+      });
+      _focusNextEmpty(_Field.origin);
+      return;
+    }
+    // TODO(feat/user-location): show LocationAccessDialog, request access through
+    // LocationPermissionService, then fill the start with _currentLocLabel.
+  }
+
   // Container below the fields:
   // - field empty: recents
   // - user typing: live suggestions (recents are hidden; matching ones are mixed into suggestions)
@@ -247,23 +262,55 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       children: [
         // Always available, in every state.
         ListTile(
-          leading: const Icon(Icons.map_outlined, color: AppTheme.primary),
-          title: const Text('Choose on map', style: TextStyle(fontWeight: FontWeight.w600, color: Colors.black)),
+          leading: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: AppTheme.iconBox,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(Icons.map_outlined, size: 22, color: AppTheme.primary),
+          ),
+          title: const Text('Choose on map', style: TextStyle(fontWeight: FontWeight.w700, color: Colors.black)),
           onTap: _chooseOnMap,
         ),
-        
-        const Divider(height: 1),
+
+        // Shown whenever the start isn't already "Your Location".
+        if (_originCtrl.text != _currentLocLabel)
+          ListTile(
+            leading: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppTheme.iconBox,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.my_location, size: 22, color: AppTheme.primary),
+            ),
+            title: const Text(
+              'Use my current location',
+              style: TextStyle(fontWeight: FontWeight.w700, color: Colors.black),
+            ),
+            subtitle: widget.locEnabled
+                ? null
+                : const Text(
+                  'Location is off',
+                  style: TextStyle(fontSize: 12, color: AppTheme.mutedText),
+                ),
+            onTap: _useCurrentLocation,
+          ),
 
         if (stops.isEmpty)
-          Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(
-              child: Text(
-                isTyping ? 'No places found' : 'Places you search will show up here', 
-                style: TextStyle(color: Color(0xFF5F6368))
-              ),
-            ),
-          )
+          (isTyping
+              ? const _NoResults(
+                  asset: 'assets/images/mascot_no_results.png',
+                  title: 'No places found',
+                  message: "Check the spelling, or choose the place on the map. Make sure it's in Iloilo City.",
+                )
+              : const _NoResults(
+                  asset: 'assets/images/mascot.png',
+                  message: 'Places you search will show up here',
+                ))
         else ...[
           SectionLabel(
             isTyping ? 'SUGGESTIONS' : 'RECENT',
@@ -318,27 +365,19 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
+      // Header: blue bar, back arrow, title 
+      appBar: AppBar(
+        centerTitle: false,
+        title: const Text(
+          'Plan your trip',
+          style: TextStyle(fontWeight: FontWeight.w600),
+        ),
+      ),
       body: SafeArea(
+        top: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Header: back button + title
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 16, 16, 0),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back),
-                    onPressed: () => Navigator.of(context).maybePop(),
-                  ),
-                  const Text(
-                    'Plan your trip',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-                  ),
-                ],
-              ),
-            ),
-            
             // Start + destination fields and the swap button
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
@@ -354,6 +393,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                           icon: Icons.circle, 
                           iconSize: 12,
                           iconColor: AppTheme.primary, 
+                          emphasized: _originCtrl.text == _currentLocLabel,   
                           onChanged: (_) => setState(() => _origin = null),         // origin field
                         ),
                         const SizedBox(height: 10),
@@ -363,19 +403,21 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                           hint: 'Where to?', 
                           icon: Icons.location_on_outlined,
                           iconColor: AppTheme.destination,
-                          autofocus: true,            
+                          autofocus: true, 
+                          hasError: _sameStops,           
                           onChanged: (_) => setState(() => _destination = null),    // destination field
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(width: 12),
-                  IconButton.filledTonal(
+                  IconButton.outlined(
                     onPressed: _swap, 
                     tooltip: 'Swap start and destination',
                     style: IconButton.styleFrom(
-                      backgroundColor: AppTheme.secondary,
+                      backgroundColor: Colors.white,
                       foregroundColor: AppTheme.primary,
+                      side: const BorderSide(color: Color(0xFFD9DEE5)),
                     ),
                     icon: const Icon(Icons.swap_vert),
                   ),
@@ -383,10 +425,106 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
               ),
             ),
 
+            if (_sameStops)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: _SameStopsBanner(),
+              ),
+
             // The results container (recents / suggestions) goes here.
             Expanded(child: _buildResults(transit)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// Shown while typing when no stop matches.
+class _NoResults extends StatelessWidget {
+  const _NoResults({this.title, this.message, required this.asset});
+
+  final String? title;
+  final String? message;
+  final String asset;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 32, 32, 24),
+      child: Column(
+        children: [
+          Image.asset(
+            asset,
+            width: 200,
+            errorBuilder: (_, __, ___) => const Icon(
+              Icons.search_off,
+              size: 72,
+              color: AppTheme.mutedText,
+            ),
+          ),
+          if (title != null) ...[
+            const SizedBox(height: 16),
+            Text(
+              title!,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+          ],
+          if (message != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              message!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 14, color: AppTheme.mutedText, height: 1.4),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+// Red message under the fields when start and destination are the same.
+class _SameStopsBanner extends StatelessWidget {
+  const _SameStopsBanner();
+
+  static const _text = Color(0xFF8A1C12);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppTheme.errorFill,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.error_outline, size: 20, color: AppTheme.destination),
+          SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Start and destination are the same',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: _text,
+                  ),
+                ),
+                SizedBox(height: 2),
+                Text(
+                  'Choose a different place to see your routes.',
+                  style: TextStyle(fontSize: 13, color: _text),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
