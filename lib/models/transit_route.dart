@@ -37,19 +37,12 @@ class TransitRoute {
   final int duration;
   final double minFare;
 
-
-
 factory TransitRoute.fromMap(String id, Map<String, dynamic> map) {
     // convert firestore arr containing  maps to [ array pairs for mapbox 
     final pathForMapbox = map['path'] as List? ?? [];
     //loop through
     final List<List<double>> parsedPath = [];
     for (final item in pathForMapbox){
-      //vhrvk if same type 
-      // if (item is! Map) {
-      //   debugPrint('TransitRoute $id: skipped poinr: $item');
-      //   continue;
-      // }
       final point = item as Map<String, dynamic>;
       final lngRaw = point['lng'];
       final latRaw = point['lat'];
