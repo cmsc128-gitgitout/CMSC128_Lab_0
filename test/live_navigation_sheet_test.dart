@@ -54,6 +54,31 @@ void main() {
     expect(find.text('Walk 2 min to Jaro Cathedral'), findsOneWidget);
 
     await tester.tap(find.text('Cancel Trip'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('End Trip?'), findsOneWidget);
+    expect(
+      find.text(
+        'Your navigation will stop, and your current trip will be ended',
+      ),
+      findsOneWidget,
+    );
+    expect(cancelled, isFalse);
+
+    await tester.tap(find.text('Stay'));
+    await tester.pumpAndSettle();
+    expect(find.text('End Trip?'), findsNothing);
+    expect(cancelled, isFalse);
+
+    await tester.tap(find.text('Cancel Trip'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text('Cancel Trip'),
+      ),
+    );
+    await tester.pumpAndSettle();
     expect(cancelled, isTrue);
   });
 
