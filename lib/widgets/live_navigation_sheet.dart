@@ -238,19 +238,19 @@ class LiveNavigationBanner extends StatelessWidget {
             bottom: Radius.circular(20),
           ),
           child: Padding(
-            padding: EdgeInsets.fromLTRB(16, topInset + 8, 16, 12),
+            padding: EdgeInsets.fromLTRB(16, topInset + 8, 16, 13),
             child: Row(
               children: [
                 Container(
-                  width: 30,
-                  height: 30,
+                  width: 34,
+                  height: 34,
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(7),
                   ),
                   child: Icon(
                     data.instructionIcon,
-                    size: 19,
+                    size: 22,
                     color: _navigationBlue,
                   ),
                 ),
@@ -265,7 +265,7 @@ class LiveNavigationBanner extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 13,
+                          fontSize: 14,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -276,7 +276,7 @@ class LiveNavigationBanner extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 10,
+                          fontSize: 12,
                         ),
                       ),
                     ],
@@ -297,8 +297,8 @@ class LiveNavigationBanner extends StatelessWidget {
             offset: const Offset(0, -1),
             child: Container(
               width: double.infinity,
-              margin: const EdgeInsets.symmetric(horizontal: 20),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              margin: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
                 color: const Color(0xFFFFA900),
                 borderRadius: BorderRadius.circular(8),
@@ -316,7 +316,7 @@ class LiveNavigationBanner extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: Color(0xFF101828),
-                  fontSize: 10,
+                  fontSize: 11,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -351,7 +351,7 @@ class LiveNavigationSheet extends StatelessWidget {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 7),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
             child: Column(
               children: [
                 Row(
@@ -360,13 +360,13 @@ class LiveNavigationSheet extends StatelessWidget {
                       'STEP ${data.stepNumber} OF ${data.stepCount}',
                       style: const TextStyle(
                         color: Color(0xFF344054),
-                        fontSize: 9,
+                        fontSize: 11,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     const Spacer(),
                     SizedBox(
-                      height: 27,
+                      height: 34,
                       child: OutlinedButton(
                         onPressed: onCancel,
                         style: OutlinedButton.styleFrom(
@@ -378,7 +378,7 @@ class LiveNavigationSheet extends StatelessWidget {
                         child: const Text(
                           'Cancel Trip',
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: 11,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -386,14 +386,16 @@ class LiveNavigationSheet extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 _LegProgress(legs: data.legs),
               ],
             ),
           ),
-          Expanded(
+          Flexible(
+            fit: FlexFit.loose,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
               children: [
                 for (final instruction in data.instructions)
                   if (data.instructionStyle ==
@@ -406,10 +408,10 @@ class LiveNavigationSheet extends StatelessWidget {
           ),
           if (data.isFinalStep)
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
               child: SizedBox(
                 width: double.infinity,
-                height: 38,
+                height: 40,
                 child: FilledButton(
                   onPressed: onFinish,
                   style: FilledButton.styleFrom(
@@ -421,7 +423,7 @@ class LiveNavigationSheet extends StatelessWidget {
                   ),
                   child: const Text(
                     'Finish',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
@@ -430,7 +432,7 @@ class LiveNavigationSheet extends StatelessWidget {
               nextStepDetail != null &&
               nextStepIcon != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
               child: _NextStepCard(
                 title: nextStepTitle,
                 detail: nextStepDetail,
@@ -457,12 +459,12 @@ class _LegProgress extends StatelessWidget {
       children: [
         for (var index = 0; index < legs.length; index++) ...[
           if (index > 0) ...[
-            const SizedBox(width: 3),
-            const Icon(Icons.chevron_right, size: 13, color: Color(0xFF98A2B3)),
-            const SizedBox(width: 3),
+            const SizedBox(width: 4),
+            const Icon(Icons.chevron_right, size: 16, color: Color(0xFF98A2B3)),
+            const SizedBox(width: 4),
           ],
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
             decoration: BoxDecoration(
               color: legs[index].isCurrent
                   ? const Color(0xFFD8E9FF)
@@ -476,7 +478,7 @@ class _LegProgress extends StatelessWidget {
               children: [
                 Icon(
                   index < currentLegIndex ? Icons.check : legs[index].icon,
-                  size: 14,
+                  size: 16,
                   color: legs[index].isCurrent
                       ? _navigationBlue
                       : index < currentLegIndex
@@ -490,7 +492,7 @@ class _LegProgress extends StatelessWidget {
                     color: legs[index].isCurrent
                         ? _navigationBlue
                         : const Color(0xFF667085),
-                    fontSize: 10,
+                    fontSize: 12,
                     fontWeight: legs[index].isCurrent
                         ? FontWeight.w700
                         : FontWeight.w500,
@@ -518,14 +520,14 @@ class _InstructionRow extends StatelessWidget {
 
     return SizedBox(
       height: instruction.isSectionHeading
-          ? 26
+          ? 34
           : instruction.detail == null
-          ? 26
-          : 43,
+          ? 34
+          : 53,
       child: Row(
         children: [
           SizedBox(
-            width: 22,
+            width: 26,
             child: Stack(
               alignment: Alignment.center,
               children: [
@@ -561,14 +563,14 @@ class _InstructionRow extends StatelessWidget {
                       instruction.label,
                       style: const TextStyle(
                         color: Color(0xFF344054),
-                        fontSize: 9,
+                        fontSize: 10,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                   )
                 : Container(
                     padding: instruction.isHighlighted
-                        ? const EdgeInsets.symmetric(horizontal: 7, vertical: 4)
+                        ? const EdgeInsets.symmetric(horizontal: 8, vertical: 5)
                         : EdgeInsets.zero,
                     decoration: instruction.isHighlighted
                         ? BoxDecoration(
@@ -590,7 +592,7 @@ class _InstructionRow extends StatelessWidget {
                                 : instruction.isArrival
                                 ? color
                                 : const Color(0xFF475467),
-                            fontSize: 9,
+                            fontSize: 11,
                             fontWeight:
                                 instruction.isHighlighted ||
                                     instruction.isArrival
@@ -605,7 +607,7 @@ class _InstructionRow extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: Color(0xFF667085),
-                              fontSize: 8,
+                              fontSize: 9,
                             ),
                           ),
                       ],
@@ -626,8 +628,8 @@ class _WalkingInstructionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      constraints: const BoxConstraints(minHeight: 41),
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      constraints: const BoxConstraints(minHeight: 50),
+      padding: const EdgeInsets.symmetric(vertical: 7),
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: Color(0xFFEAECF0))),
       ),
@@ -635,12 +637,12 @@ class _WalkingInstructionRow extends StatelessWidget {
         children: [
           Icon(
             instruction.icon,
-            size: 15,
+            size: 18,
             color: instruction.isArrival
                 ? const Color(0xFF2367FF)
                 : const Color(0xFF475467),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Text(
               instruction.label,
@@ -650,7 +652,7 @@ class _WalkingInstructionRow extends StatelessWidget {
                 color: instruction.isArrival
                     ? const Color(0xFF2367FF)
                     : const Color(0xFF101828),
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: instruction.isArrival
                     ? FontWeight.w600
                     : FontWeight.w500,
@@ -685,18 +687,18 @@ class _NextStepCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
         child: Container(
-          constraints: const BoxConstraints(minHeight: 44),
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+          constraints: const BoxConstraints(minHeight: 58),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Row(
             children: [
               Icon(
                 icon,
-                size: 18,
+                size: 22,
                 color: icon == Icons.directions_walk
                     ? _navigationBlue
                     : _jeepneyBlue,
               ),
-              const SizedBox(width: 9),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -706,18 +708,18 @@ class _NextStepCard extends StatelessWidget {
                       'NEXT STEP',
                       style: TextStyle(
                         color: _navigationBlue,
-                        fontSize: 8,
+                        fontSize: 9,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 1),
+                    const SizedBox(height: 2),
                     Text(
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Color(0xFF101828),
-                        fontSize: 9,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -727,13 +729,13 @@ class _NextStepCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Color(0xFF475467),
-                        fontSize: 8,
+                        fontSize: 10,
                       ),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, size: 16, color: _navigationBlue),
+              const Icon(Icons.chevron_right, size: 18, color: _navigationBlue),
             ],
           ),
         ),

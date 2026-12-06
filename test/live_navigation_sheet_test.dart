@@ -20,7 +20,7 @@ void main() {
                 child: Align(
                   alignment: Alignment.bottomCenter,
                   child: SizedBox(
-                    height: 320,
+                    height: 440,
                     child: LiveNavigationSheet(
                       data: data,
                       onCancel: () => cancelled = true,
@@ -74,7 +74,7 @@ void main() {
                   child: Align(
                     alignment: Alignment.bottomCenter,
                     child: SizedBox(
-                      height: 320,
+                      height: 440,
                       child: LiveNavigationSheet(
                         data: data,
                         onCancel: () {},
@@ -102,6 +102,11 @@ void main() {
     expect(find.text('Depart from your location'), findsOneWidget);
     expect(find.text('Turn right toward the stop'), findsOneWidget);
     expect(find.text('Arrive at Diversion Road Stop'), findsOneWidget);
+    final walkingArrivalBottom = tester
+        .getBottomLeft(find.text('Arrive at Diversion Road Stop'))
+        .dy;
+    final walkingNextStepTop = tester.getTopLeft(find.text('NEXT STEP')).dy;
+    expect(walkingNextStepTop - walkingArrivalBottom, lessThan(40));
 
     await tester.tap(find.text('Jeepney to Jaro'));
     await tester.pumpAndSettle();
@@ -110,6 +115,11 @@ void main() {
     expect(find.text('STEP 2 OF 3'), findsOneWidget);
     expect(find.text('GET ON · Diversion Road Stop'), findsOneWidget);
     expect(find.text('Look for the signboard “LEGANES”'), findsOneWidget);
+    final transitArrivalBottom = tester
+        .getBottomLeft(find.text('GET OFF · Jaro Plaza'))
+        .dy;
+    final transitNextStepTop = tester.getTopLeft(find.text('NEXT STEP')).dy;
+    expect(transitNextStepTop - transitArrivalBottom, lessThan(48));
 
     await tester.tap(find.text('Walk 2 min to Jaro Cathedral'));
     await tester.pumpAndSettle();
