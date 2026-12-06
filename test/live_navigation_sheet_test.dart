@@ -4,7 +4,7 @@ import 'package:tara_larga/widgets/live_navigation_sheet.dart';
 import 'package:tara_larga/widgets/trip_bottom_sheet.dart';
 
 void main() {
-  testWidgets('renders mock navigation details and handles cancel', (
+  testWidgets('renders transit navigation details and handles cancel', (
     WidgetTester tester,
   ) async {
     var cancelled = false;
@@ -34,7 +34,9 @@ void main() {
       ),
     );
 
-    expect(find.text('Walk to Diversion Road Stop'), findsOneWidget);
+    expect(find.text('Ride Leganes Jeep (P17)'), findsOneWidget);
+    expect(find.text('Get off at Jaro Plaza'), findsOneWidget);
+    expect(find.text('Look for the signboard “LEGANES”'), findsOneWidget);
     expect(find.byType(TripBottomSheet), findsOneWidget);
     expect(
       find.descendant(
@@ -45,11 +47,61 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('STEP 1 OF 3'), findsOneWidget);
-    expect(find.text('Arrive at Diversion Road Stop'), findsOneWidget);
-    expect(find.text('Jeepney to Jaro'), findsOneWidget);
+    expect(find.text('STEP 2 OF 3'), findsOneWidget);
+    expect(find.text('GET ON · Diversion Road Stop'), findsOneWidget);
+    expect(find.text('GET OFF · Jaro Plaza'), findsOneWidget);
+    expect(find.text('Walk 2 min to Jaro Cathedral'), findsOneWidget);
 
     await tester.tap(find.text('Cancel Trip'));
     expect(cancelled, isTrue);
+  });
+
+  testWidgets('walking instructions advance to the transit step', (
+    WidgetTester tester,
+  ) async {
+    var data = LiveNavigationMockData.walking;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatefulBuilder(
+          builder: (context, setState) => Scaffold(
+            body: Column(
+              children: [
+                LiveNavigationBanner(data: data),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: SizedBox(
+                      height: 320,
+                      child: LiveNavigationSheet(
+                        data: data,
+                        onCancel: () {},
+                        onNextStep: () => setState(
+                          () => data = LiveNavigationMockData.transit,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Walk to Diversion Road Stop'), findsOneWidget);
+    expect(find.text('STEP 1 OF 3'), findsOneWidget);
+    expect(find.text('Depart from your location'), findsOneWidget);
+    expect(find.text('Turn right toward the stop'), findsOneWidget);
+    expect(find.text('Arrive at Diversion Road Stop'), findsOneWidget);
+
+    await tester.tap(find.text('Jeepney to Jaro'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ride Leganes Jeep (P17)'), findsOneWidget);
+    expect(find.text('STEP 2 OF 3'), findsOneWidget);
+    expect(find.text('GET ON · Diversion Road Stop'), findsOneWidget);
+    expect(find.text('Look for the signboard “LEGANES”'), findsOneWidget);
   });
 }
