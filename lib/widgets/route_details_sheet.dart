@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/trip_option.dart';
+import 'trip_bottom_sheet.dart';
 
 const _blue = Color(0xFF1261A6);
 const _jeepneyBadgeBlue = Color(0xFF101BFF);
@@ -25,106 +26,84 @@ class RouteDetailsSheet extends StatelessWidget {
       '${option.transfers} transfers',
     ].join(' · ');
 
-    return Material(
-      color: const Color(0xFFFFFFFF),
-      elevation: 12,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      clipBehavior: Clip.antiAlias,
-      child: SafeArea(
-        top: false,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-              child: Column(
-                children: [
-                  Center(
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFD4D9E0),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
+    return TripBottomSheet(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${option.durationMinutes} min',
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(height: 1),
-                            Text(
-                              summary,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: Color(0xFF475467),
-                              ),
-                            ),
-                          ],
+                      Text(
+                        '${option.durationMinutes} min',
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
+                      const SizedBox(height: 1),
                       Text(
-                        _peso(option.fare),
+                        summary,
                         style: const TextStyle(
-                          color: _blue,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 11,
+                          color: Color(0xFF475467),
                         ),
                       ),
                     ],
                   ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-                children: [
-                  for (var index = 0; index < option.legs.length; index++) ...[
-                    if (index > 0)
-                      _TransferPoint(name: option.legs[index - 1].to.name),
-                    _TripLegCard(
-                      key: ValueKey('route-leg-$index'),
-                      leg: option.legs[index],
-                      fare: _peso(option.legs[index].fare),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
-              child: SizedBox(
-                width: double.infinity,
-                height: 38,
-                child: FilledButton(
-                  onPressed: onStart,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _blue,
-                    padding: EdgeInsets.zero,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(7),
-                    ),
+                ),
+                Text(
+                  _peso(option.fare),
+                  style: const TextStyle(
+                    color: _blue,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
                   ),
-                  child: const Text(
-                    'Start',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+              children: [
+                for (var index = 0; index < option.legs.length; index++) ...[
+                  if (index > 0)
+                    _TransferPoint(name: option.legs[index - 1].to.name),
+                  _TripLegCard(
+                    key: ValueKey('route-leg-$index'),
+                    leg: option.legs[index],
+                    fare: _peso(option.legs[index].fare),
                   ),
+                ],
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+            child: SizedBox(
+              width: double.infinity,
+              height: 38,
+              child: FilledButton(
+                onPressed: onStart,
+                style: FilledButton.styleFrom(
+                  backgroundColor: _blue,
+                  padding: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                ),
+                child: const Text(
+                  'Start',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
