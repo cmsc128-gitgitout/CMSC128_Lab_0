@@ -22,17 +22,23 @@ class LocationAccessDialog extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFE7F3FA),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.location_on_outlined,
-                  color: _blue,
-                  size: 34,
+              ClipOval(
+                child: Image.asset(
+                  'assets/images/mascot_gps_on.png',
+                  width: 80,
+                  height: 80,
+                  fit: BoxFit.cover,
+                  // Fallback if the asset is missing.
+                  errorBuilder: (_, __, ___) => Container(
+                    width: 80,
+                    height: 80,
+                    color: const Color(0xFFE7F3FA),
+                    child: const Icon(
+                      Icons.location_on_outlined,
+                      color: _blue,
+                      size: 34,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: 16),
