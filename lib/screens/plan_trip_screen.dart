@@ -83,6 +83,11 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   TextEditingController get _activeCtrl =>
       _active == _Field.origin ? _originCtrl : _destCtrl;
 
+  // True when both fields hold the same picked stop.
+  // Shows the inline error and blocks the results screen; clears itself as soon as either field changes.
+  bool get _sameStops =>
+      _origin != null && _destination != null && _origin!.id == _destination!.id;
+
   // Sets a field's text and keeps the cursor at the end (Assigning controller.text directly can reset the cursor position)
   void _setText(TextEditingController ctrl, String text) {
     ctrl.value = TextEditingValue(
@@ -128,6 +133,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       _destFocus.requestFocus();
     } else if (filled == _Field.destination && _originCtrl.text.isEmpty) {
       _originFocus.requestFocus();
+    } else if (_sameStops) {
+      _destFocus.requestFocus();
     } else {
       FocusScope.of(context).unfocus();
       _maybeShowRoutes();
@@ -140,14 +147,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     final destination = _destination;
     if (origin == null || destination == null) return;
 
-    if (origin.id == destination.id) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Start and destination are the same')),
-        );
-      return;
-    }
+    if (_sameStops) return; // the inline banner explains why
     
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -362,7 +362,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                           hint: 'Where to?', 
                           icon: Icons.location_on_outlined,
                           iconColor: AppTheme.destination,
-                          autofocus: true,            
+                          autofocus: true, 
+                          hasError: _sameStops,           
                           onChanged: (_) => setState(() => _destination = null),    // destination field
                         ),
                       ],
@@ -382,6 +383,12 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                 ],
               ),
             ),
+
+            if (_sameStops)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: _SameStopsBanner(),
+              ),
 
             // The results container (recents / suggestions) goes here.
             Expanded(child: _buildResults(transit)),
@@ -431,6 +438,52 @@ class _NoResults extends StatelessWidget {
               style: const TextStyle(fontSize: 14, color: AppTheme.mutedText, height: 1.4),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+// Red message under the fields when start and destination are the same.
+class _SameStopsBanner extends StatelessWidget {
+  const _SameStopsBanner();
+
+  static const _text = Color(0xFF8A1C12);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppTheme.errorFill,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.error_outline, size: 20, color: AppTheme.destination),
+          SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Start and destination are the same',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: _text,
+                  ),
+                ),
+                SizedBox(height: 2),
+                Text(
+                  'Choose a different place to see your routes.',
+                  style: TextStyle(fontSize: 13, color: _text),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
