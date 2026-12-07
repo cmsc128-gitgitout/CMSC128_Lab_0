@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
 import 'route_mini_map.dart';
+import 'route_no_badge.dart';
 
 // Expandable card for one route. Fares show "TBD" when no fare is given.
 class RouteCard extends StatefulWidget {
   const RouteCard({
     super.key,
     this.badge = '',
+    this.routeNo = '',
     this.title = '',
     this.via = '',
     this.travelTime = '',
@@ -25,6 +27,7 @@ class RouteCard extends StatefulWidget {
   });
 
   final String badge; // vehicle label, e.g. JEEP / E-BUS
+  final String routeNo; // e.g. JR10, shown in the light blue label
   final String title; // e.g. route name
   final String via; // e.g. "CPU Jeep" (rendered as "via CPU Jeep")
   final String travelTime; // e.g. "~35 min"
@@ -145,20 +148,23 @@ class _RouteCardState extends State<RouteCard> {
               padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
               child: Row(
                 children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE7F1FB),
-                      borderRadius: BorderRadius.circular(10),
+                  if (widget.routeNo.isNotEmpty)
+                    RouteNoBadge(routeNo: widget.routeNo)
+                  else
+                    Container(
+                      width: 38,
+                      height: 38,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE7F1FB),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        Icons.directions_bus_outlined,
+                        color: Color(0xFF1261A6),
+                        size: 21,
+                      ),
                     ),
-                    child: const Icon(
-                      Icons.directions_bus_outlined,
-                      color: Color(0xFF1261A6),
-                      size: 21,
-                    ),
-                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
