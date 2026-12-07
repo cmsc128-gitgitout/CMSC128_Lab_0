@@ -39,7 +39,7 @@ void main() {
     expect(find.text("You've arrived!"), findsOneWidget);
     expect(find.text('Jaro Cathedral'), findsOneWidget);
     expect(find.text('Trip complete'), findsOneWidget);
-    expect(find.text('Saved to your trip history'), findsOneWidget);
+    expect(find.text('Thanks for riding with Tara Larga!'), findsOneWidget);
     expect(find.text('15 min'), findsOneWidget);
     expect(find.text('6.2 km'), findsOneWidget);
     expect(find.text('₱17'), findsOneWidget);
