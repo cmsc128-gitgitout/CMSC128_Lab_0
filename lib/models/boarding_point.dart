@@ -7,6 +7,7 @@ class BoardingPoint {
     required this.lng,
     this.isTerminal = false,
     this.address,
+    this.schedule,
   });
 
   final String id; // document id
@@ -15,8 +16,16 @@ class BoardingPoint {
   final double lng;
   final bool isTerminal;
   final String? address;
+  final String? schedule;
 
   factory BoardingPoint.fromMap(String id, Map<String, dynamic> map) {
+    final rawSchedule = map['schedule'] as String?;
+    final formattedSchedule = rawSchedule == null || rawSchedule.isEmpty
+        ? null
+        : rawSchedule.toLowerCase().startsWith('daily')
+            ? rawSchedule
+            : 'Daily • $rawSchedule';
+
     return BoardingPoint(
       id: id,
       name: map['name'] as String,
@@ -24,6 +33,7 @@ class BoardingPoint {
       lng: (map['lng'] as num).toDouble(),
       isTerminal: map['is_terminal'] as bool? ?? false,
       address: map['address'] as String?,
+      schedule: formattedSchedule,
     );
   }
 
@@ -33,5 +43,6 @@ class BoardingPoint {
         'lng': lng,
         'is_terminal': isTerminal,
         if (address != null) 'address': address,
+        if (schedule != null) 'schedule': schedule,
       };
 }
