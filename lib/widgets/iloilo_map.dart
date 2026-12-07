@@ -50,6 +50,7 @@ class IloiloMap extends StatefulWidget {
     this.onMapCreated,
     this.onMapLoaded,
     this.onMapLoadError,
+    this.fitOnChange = true,
   });
 
   final List<TransitRoute> routes; // old behaviour (Network screen)
@@ -62,6 +63,7 @@ class IloiloMap extends StatefulWidget {
   final void Function(MapboxMap map)? onMapCreated;
   final VoidCallback? onMapLoaded;
   final VoidCallback? onMapLoadError;
+  final bool fitOnChange; // false while navigating: don't re-fit on every GPS update
 
   @override
   State<IloiloMap> createState() => IloiloMapState();
@@ -149,8 +151,9 @@ class IloiloMapState extends State<IloiloMap> {
     if (changed) {
       _scheduleDraw(
         fit:
-            oldWidget.highlight != widget.highlight ||
-            oldWidget.lines != widget.lines,
+            widget.fitOnChange &&
+            (oldWidget.highlight != widget.highlight ||
+                oldWidget.lines != widget.lines),
       );
     }
     if (oldWidget.showLocationPuck != widget.showLocationPuck) {
