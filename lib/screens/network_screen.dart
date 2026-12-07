@@ -9,6 +9,7 @@ import '../widgets/route_card.dart';
 import '../models/transit_route.dart';
 import '../widgets/route_mini_map.dart';
 import 'route_results_screen.dart';
+import 'terminal_map_screen.dart';
 
 // Network tab: routes and terminals.
 class NetworkScreen extends StatefulWidget {
@@ -22,8 +23,16 @@ class _NetworkScreenState extends State<NetworkScreen> {
   static const _tabs = ['Routes', 'Terminals'];
 
   int _tab = 0;
-  int _filter = 0; // UI-only for now
+  int _filter = 0;
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
   final Set<String> _returning = {}; // route numbers showing their returning direction
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   void _toast(String message) {
     ScaffoldMessenger.of(context)
@@ -156,15 +165,36 @@ class _NetworkScreenState extends State<NetworkScreen> {
           const SizedBox(width: 10),
           Expanded(
             child: TextField(
-              onTap: () => _toast('TODO: open route search'),
+              controller: _searchController,
+              onChanged: (query) => setState(() => _searchQuery = query),
               textAlign: TextAlign.start,
               textAlignVertical: TextAlignVertical.center,
               style: const TextStyle(fontSize: 13),
-              decoration: const InputDecoration(
-                hintText: 'Search destination, route, or stop',
-                hintStyle: TextStyle(fontSize: 13, color: Color(0xFF667085)),
+              decoration: InputDecoration(
+                hintText: _tab == 0
+                    ? 'Search destination, route, or stop'
+                    : 'Search terminal or service',
+                hintStyle: const TextStyle(
+                  fontSize: 13,
+                  color: Color(0xFF667085),
+                ),
                 border: InputBorder.none,
                 isCollapsed: true,
+                suffixIcon: _searchQuery.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear search',
+                        icon: const Icon(Icons.close, size: 18),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 32,
+                          minHeight: 32,
+                        ),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _searchQuery = '');
+                        },
+                      ),
               ),
             ),
           ),
@@ -243,9 +273,25 @@ class _NetworkScreenState extends State<NetworkScreen> {
   }
 
   Widget _buildRoutes(TransitProvider provider) {
-    final routes = provider.primaryRoutes;
+    final query = _searchQuery.trim();
+    final routes = provider.primaryRoutes.where((route) {
+      final modeName = provider.modeName(route.transportModeId);
+      if (!_matchesSelectedMode(modeName)) return false;
+      return _matchesQuery([
+        route.routeNo,
+        route.name,
+        modeName,
+        ...route.stopIds.map(provider.stopName),
+      ], query);
+    }).toList();
     if (routes.isEmpty) {
-      return const Center(child: Text('No routes found'));
+      return Center(
+        child: Text(
+          query.isEmpty && _filter == 0
+              ? 'No routes found'
+              : 'No routes match your search',
+        ),
+      );
     }
     return ListView(
       padding: const EdgeInsets.only(bottom: 16),
@@ -321,9 +367,20 @@ class _NetworkScreenState extends State<NetworkScreen> {
   }
 
   Widget _buildTerminals(TransitProvider provider) {
-    final terminals = provider.terminals;
+    final query = _searchQuery.trim();
+    final terminals = provider.terminals.where((terminal) {
+      final services = provider.modeNamesServing(terminal.id);
+      return (_filter == 0 || services.any(_matchesSelectedMode)) &&
+          _matchesQuery([terminal.name, ...services], query);
+    }).toList();
     if (terminals.isEmpty) {
-      return const Center(child: Text('No terminals found'));
+      return Center(
+        child: Text(
+          query.isEmpty && _filter == 0
+              ? 'No terminals found'
+              : 'No terminals match your search',
+        ),
+      );
     }
     return ListView(
       padding: const EdgeInsets.only(bottom: 16),
@@ -338,14 +395,30 @@ class _NetworkScreenState extends State<NetworkScreen> {
               services: provider.modeNamesServing(terminals[i].id),
               initiallyExpanded: i == 0,
               address: terminals[i].address,
-              // Hook these up once BoardingPoint has the fields, e.g.
-              // subtitle: terminals[i].district,
-              // hours: terminals[i].hours,
-              onDetails: () => _toast('TODO: show terminal details'),
+              hours: terminals[i].schedule,
             ),
           ),
       ],
     );
+  }
+
+  bool _matchesSelectedMode(String modeName) {
+    if (_filter == 0) return true;
+    final mode = modeName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    return switch (_filter) {
+      1 => mode == 'jeepney',
+      2 => mode == 'ebus',
+      _ => true,
+    };
+  }
+
+  bool _matchesQuery(Iterable<String> values, String query) {
+    if (query.isEmpty) return true;
+    final searchableText = values.join(' ').toLowerCase();
+    return query
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .every(searchableText.contains);
   }
 
   Widget _sectionTitle(String title) {
@@ -370,7 +443,6 @@ class _TerminalCard extends StatefulWidget {
     required this.terminal,
     required this.services,
     required this.initiallyExpanded,
-    required this.onDetails,
     this.subtitle,
     this.address,
     this.hours,
@@ -379,7 +451,6 @@ class _TerminalCard extends StatefulWidget {
   final BoardingPoint terminal;
   final List<String> services;
   final bool initiallyExpanded;
-  final VoidCallback onDetails;
   final String? subtitle; // e.g. "Villa Arevalo District"
   final String? address; // e.g. "Mohon Terminal, Arevalo, Iloilo City"
   final String? hours; // e.g. "8:00 AM – 11:00 PM · Mon–Fri"
@@ -399,18 +470,20 @@ class _TerminalCardState extends State<_TerminalCard> {
     return widget.services.isEmpty ? 'Terminal' : widget.services.join(' / ');
   }
 
-  Widget _infoRow(IconData icon, String text) {
+  Widget _infoRow(String label, String value) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 18, color: const Color(0xFF1261A6)),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(text, style: const TextStyle(fontSize: 12.5)),
-          ),
-        ],
+      child: Text.rich(
+        TextSpan(
+          style: const TextStyle(fontSize: 12.5, color: Colors.black87),
+          children: [
+            TextSpan(
+              text: '$label ',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            TextSpan(text: value),
+          ],
+        ),
       ),
     );
   }
@@ -490,34 +563,21 @@ class _TerminalCardState extends State<_TerminalCard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (widget.address != null && widget.address!.isNotEmpty)
-                    _infoRow(Icons.location_on_outlined, widget.address!),
-                  if (widget.hours != null)
-                    _infoRow(Icons.access_time, widget.hours!),
-                  if (widget.services.isNotEmpty)
-                    _infoRow(
-                      Icons.directions_bus_outlined,
-                      widget.services.join('  ·  '),
-                    ),
+                    _infoRow('Location:', widget.address!),
+                  if (widget.hours != null && widget.hours!.isNotEmpty)
+                    _infoRow('Schedule:', widget.hours!),
                   const SizedBox(height: 4),
-                  RouteMiniMap.pin(
-                    lat: widget.terminal.lat,
-                    lng: widget.terminal.lng,
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 40,
-                    child: OutlinedButton(
-                      onPressed: widget.onDetails,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF1261A6),
-                        side: const BorderSide(color: Color(0xFF75A9D7)),
-                        shape: const StadiumBorder(),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            TerminalMapScreen(terminal: widget.terminal),
                       ),
-                      child: const Text(
-                        'View terminal details',
-                        style: TextStyle(fontSize: 13),
-                      ),
+                    ),
+                    child: RouteMiniMap.pin(
+                      lat: widget.terminal.lat,
+                      lng: widget.terminal.lng,
                     ),
                   ),
                 ],

@@ -7,6 +7,7 @@ import '../models/trip_option.dart';
 import '../services/location_permission_service.dart';
 import '../services/location_tracking_service.dart';
 import '../utils/live_nav.dart';
+import '../utils/service_boundary.dart'; 
 
 // how close in meters to the end of a leg before we count it as arrived. just change it later if ever
 const double arrivalThresholdMeters = 100;
@@ -104,6 +105,13 @@ class NavigationProvider extends ChangeNotifier {
     final TripOption? trip = _activeTrip;
     final TripLeg? activeLeg = currentLeg;
     if (!_isNavigating || trip == null || activeLeg == null) return;
+
+    // stop snap then warnif user moves outside boundary
+    if (!isWithinBounds(userLatitude, userLongitude)) {
+      _gpsErrorMessage = 'Oops, you are outside the Miagao and Iloilo City service area. ';
+      notifyListeners();
+      return;
+    }
 
     // clear prev warning
     _gpsErrorMessage = null;

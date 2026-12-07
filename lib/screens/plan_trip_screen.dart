@@ -6,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
 
 import '../utils/app_theme.dart';
+import '../utils/service_boundary.dart';
 import '../models/boarding_point.dart';
 import '../providers/transit_provider.dart';
 import '../services/location_permission_service.dart';
@@ -159,6 +160,16 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   // Fills the active field with the picked stop and remembers it.
   // Then focus moves to the other field if it is still empty, so the user can finish the trip.
   void _pick(BoardingPoint stop) {
+    // Areject picked stops outside mia to ilo
+    if (!isWithinBounds(stop.lat, stop.lng)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This app only covers Miagao to Iloilo City for now.'),
+        ),
+      );
+      return;
+    }
+
     // remember it for next time (shared history, max 7, saved on the device)
     context.read<TransitProvider>().addRecentSearch(stop.name);
 
@@ -194,6 +205,17 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     final origin = _origin;
     final destination = _destination;
     if (origin == null || destination == null) return;
+
+    // check before nav
+    if (!isWithinBounds(origin.lat, origin.lng) ||
+        !isWithinBounds(destination.lat, destination.lng)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This app only covers Miagao to Iloilo City for now.'),
+        ),
+      );
+      return;
+    }
 
     if (_sameStops) return; // the inline banner explains why
     if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
@@ -256,6 +278,16 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         );
     if (picked == null || !mounted) return;
 
+    //reject map picks outside Miagao to Iloilo City
+    if (!isWithinBounds(picked.lat, picked.lng)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This app only covers Miagao to Iloilo City for now.'),
+        ),
+      );
+      return;
+    }
+
     setState(() {
       _setText(target == _Field.origin ? _originCtrl : _destCtrl, picked.name);
       // a pin is not a BoardingPoint, so clear any stop stored for this field.
@@ -307,6 +339,23 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       );
 
       if (!mounted) return;
+
+      // reject GPS position if user is outside Miagao to Iloilo City. NOTE: need icall to check if outside
+      if (!isWithinBounds(pos.latitude, pos.longitude)) {
+        if (_originCtrl.text == _currentLocLabel) {
+          setState(() {
+            _setText(_originCtrl, '');
+            _origin = null;
+          });
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Your current location is outside Miagao and Iloilo City.'),
+          ),
+        );
+        return;
+      }
+
       setState(() {
         _setText(_originCtrl, _currentLocLabel);
         _origin = BoardingPoint(

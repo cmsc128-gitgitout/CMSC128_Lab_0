@@ -52,6 +52,8 @@ class IloiloMap extends StatefulWidget {
     this.onMapLoadError,
     this.onUserMoved,
     this.fitOnChange = true,
+    this.centerLat,
+    this.centerLng,
   });
 
   final List<TransitRoute> routes; // old behaviour (Network screen)
@@ -66,6 +68,8 @@ class IloiloMap extends StatefulWidget {
   final VoidCallback? onMapLoadError;
   final VoidCallback? onUserMoved; // the user dragged the map
   final bool fitOnChange; // false while navigating: don't re-fit on every GPS update
+  final double? centerLat; // optional starting camera
+  final double? centerLng;
 
   @override
   State<IloiloMap> createState() => IloiloMapState();
@@ -508,7 +512,12 @@ class IloiloMapState extends State<IloiloMap> {
     return MapWidget(
       styleUri: MapboxStyles.MAPBOX_STREETS,
       viewport: CameraViewportState(
-        center: Point(coordinates: Position(122.5621, 10.7202)), // lng, lat
+        center: Point(
+          coordinates: Position(
+            widget.centerLng ?? 122.5621,
+            widget.centerLat ?? 10.7202,
+          ),
+        ),
         zoom: widget.zoom,
       ),
       onMapCreated: (MapboxMap map) async {
@@ -516,11 +525,11 @@ class IloiloMapState extends State<IloiloMap> {
         await map.setBounds(
           CameraBoundsOptions(
             bounds: CoordinateBounds(
-              southwest: Point(coordinates: Position(122.47, 10.64)),
-              northeast: Point(coordinates: Position(122.62, 10.78)),
+              southwest: Point(coordinates: Position(122.15, 10.60)),
+              northeast: Point(coordinates: Position(122.65, 10.82)),
               infiniteBounds: false,
             ),
-            minZoom: 11,
+            minZoom: 10, 
             maxZoom: 18,
           ),
         );

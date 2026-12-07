@@ -18,6 +18,7 @@ import '../widgets/live_navigation_data.dart';
 import '../widgets/live_navigation_sheet.dart';
 import '../widgets/route_details_sheet.dart';
 import '../widgets/suggested_routes_sheet.dart';
+import '../widgets/trip_completion_sheet.dart';
 import '../utils/trip_colors.dart';
 
 // Shown after the user picked a start and a destination: map with all trips drawn, a top card, and the list of trips.
@@ -105,7 +106,9 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
     final selected = _selectedOption;
 
     // Same color as the selected trip's card stripe.
-    final selectedHex = selected == null ? null : _hexFor(selected);
+    final selectedHex = selected == null
+        ? null
+        : tripColorHex(_options.indexOf(selected));
 
     if (selected == null) {
       _lines = [
@@ -156,6 +159,8 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
     });
   }
 
+  // Details -> comparison list. If the screen was opened from a route card
+  // there is no list to go back to, so it leaves the screen instead.
   void _showSuggestedRoutes() {
     if (widget.initialOption != null) {
       Navigator.of(context).maybePop(); // opened from a route card
@@ -177,6 +182,8 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
       final tmp = _origin;
       _origin = _destination;
       _destination = tmp;
+      // The old selection belongs to the old trips, so clear it.
+      _selectedOption = null;
       _compute();
     });
   }
@@ -184,8 +191,6 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
   Future<void> _startNavigation() async {
     final option = _selectedOption;
     if (option == null) return;
-
-    // Debug only: print stop coordinates so you can spoof a location near them.
     if (kDebugMode) {
       for (final leg in option.legs.where((l) => !l.isWalk)) {
         for (final s in [...leg.stops, leg.to]) {
@@ -193,16 +198,11 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
         }
       }
     }
-
     _following = true;
-
-    final outcome = await context.read<NavigationProvider>().startNavigation(
-      option,
-    );
-    
+    final outcome =
+        await context.read<NavigationProvider>().startNavigation(option);
     if (!mounted) return;
     if (outcome == LocationAccessOutcome.granted) return;
-
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(_permissionMessage(outcome))));
@@ -239,9 +239,9 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
       leg.path,
       padding: EdgeInsets.fromLTRB(
         40,
-        media.padding.top + 90, // navigation banner
+        media.padding.top + 90,
         40,
-        liveNavigationSheetMinHeight + media.padding.bottom + 24, // collapsed sheet
+        liveNavigationSheetMinHeight + media.padding.bottom + 24,
       ),
     );
   }
@@ -321,9 +321,9 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                     ? _navigationLines(nav, navTrip, _hexFor(navTrip))
                     : _lines,
                 markers: _markers,
+                // Keep the trips inside the part of the map the UI does not cover.
                 showLocationPuck: isNavigating,
                 fitOnChange: !isNavigating,
-                // Keep the trips inside the part of the map the UI does not cover.
                 cameraPadding: EdgeInsets.fromLTRB(
                   40,
                   topInset + 120,
@@ -395,8 +395,8 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
               )
             else if (selectedOption != null)
               Positioned(
-                left: 0,
-                right: 0,
+                left: 0, 
+                right: 0, 
                 bottom: 0,
                 height: size.height * 0.52,
                 child: RouteDetailsSheet(
@@ -481,12 +481,39 @@ class _TripHeader extends StatelessWidget {
                 ],
               ),
             ),
-            IconButton(
-              tooltip: 'Swap start and destination',
-              icon: const Icon(Icons.swap_vert),
-              onPressed: onSwap,
-            ),
+            const SizedBox(width: 8),
+            _SwapButton(onTap: onSwap),
+            const SizedBox(width: 12),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+// Round swap button, styled like the one on the Plan your trip screen.
+class _SwapButton extends StatelessWidget {
+  const _SwapButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Swap start and destination',
+      child: Material(
+        color: Colors.white,
+        shape: const CircleBorder(
+          side: BorderSide(color: Color(0xFFD5E3F0)),
+        ),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: const SizedBox(
+            width: 40,
+            height: 40,
+            child: Icon(Icons.swap_vert, size: 20, color: Color(0xFF1261A6)),
+          ),
         ),
       ),
     );
