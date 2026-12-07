@@ -10,7 +10,7 @@ class ErrorState extends StatelessWidget {
     this.message,
     this.onRetry,
     this.retryLabel = 'Try again',
-    this.asset = 'assets/images/mascot_no_results.png', // swap for the sad mascot PNG later
+    this.asset = 'assets/images/mascot_no_results.png',
   });
 
   final String title;
