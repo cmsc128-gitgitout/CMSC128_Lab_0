@@ -397,10 +397,15 @@ class _NoRouteCard extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.directions_off_outlined,
-                size: 36,
-                color: Color(0xFF667085),
+              Image.asset(
+                'assets/images/mascot_sad.png',
+                width: 96,
+                // Fallback if the asset is missing.
+                errorBuilder: (_, _, _) => const Icon(
+                  Icons.directions_off_outlined,
+                  size: 36,
+                  color: Color(0xFF667085),
+                ),
               ),
               const SizedBox(height: 12),
               const Text(
