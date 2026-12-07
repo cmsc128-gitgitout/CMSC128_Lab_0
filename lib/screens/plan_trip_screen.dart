@@ -52,6 +52,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   // Text shown in the start field when the user's location is used
   static const _currentLocLabel = 'Your Location';
 
+  // Id for the GPS start. It is not a real stop, so it gets its own id.
+  static const _gpsId = 'current_location';
+
   // Runs once when the screen opens. 
   // Sets up the listeners that keep _active in sync with whichever field has focus.
   @override
@@ -60,7 +63,10 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
     // Location on: start is prefilled. 
     // Location off: start stays empty and shows its hint so the user picks a start themselves.
-    if (widget.locEnabled) _originCtrl.text = _currentLocLabel;
+    if (widget.locEnabled) {
+      _originCtrl.text = _currentLocLabel;
+      _fillCurrentLocation();
+    }
 
     _originFocus.addListener(() {
       if (!_originFocus.hasFocus) return;
@@ -157,6 +163,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     if (origin == null || destination == null) return;
 
     if (_sameStops) return; // the inline banner explains why
+    if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
     
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -239,7 +246,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   Future<void> _fillCurrentLocation() async {
     try {
       if (_forceGpsTimeout) throw TimeoutException('forced for testing');
-      await Geolocator.getCurrentPosition(
+      
+      final pos = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high,
           timeLimit: Duration(seconds: 10),
@@ -249,13 +257,27 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       if (!mounted) return;
       setState(() {
         _setText(_originCtrl, _currentLocLabel);
-        _origin = null;
+        _origin = BoardingPoint(
+          id: _gpsId,
+          name: _currentLocLabel,
+          lat: pos.latitude,
+          lng: pos.longitude,
+        );
       });
 
+      // Opens the results when the destination is already picked.
       _focusNextEmpty(_Field.origin);
 
-    } on TimeoutException {
+    } catch (_) {
+      // Timeout, permission denied or location services off.
       if (!mounted) return;
+
+      if (_originCtrl.text == _currentLocLabel) {
+        setState(() {
+          _setText(_originCtrl, '');
+          _origin = null;
+        });
+      }
 
       // The start field is left untouched, so it falls back to empty "Start location".
       await showDialog<void>(
