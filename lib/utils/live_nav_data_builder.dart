@@ -77,7 +77,7 @@ LiveNavigationData buildLiveNavigationData({
         ),
     ],
     instructions: leg.isWalk
-        ? _walkInstructions(leg, metersLeft, minutesLeft)
+        ? _walkInstructions(leg, metersLeft)
         : _rideInstructions(leg, nextStop),
     instructionStyle: leg.isWalk
         ? NavigationInstructionStyle.walking
@@ -89,23 +89,25 @@ LiveNavigationData buildLiveNavigationData({
   );
 }
 
-// No turn-by-turn data exists yet, so walking shows heading, distance left and arrival.
-List<NavigationInstruction> _walkInstructions(
-  TripLeg leg,
-  double metersLeft,
-  int minutesLeft,
-) => [
-  NavigationInstruction(icon: Icons.north, label: 'Head toward ${leg.to.name}'),
-  NavigationInstruction(
-    icon: Icons.straighten,
-    label: '${_distance(metersLeft)} left · about $minutesLeft min',
-  ),
-  NavigationInstruction(
-    icon: Icons.location_on_outlined,
-    label: 'Arrive at ${leg.to.name}',
-    isArrival: true,
-  ),
-];
+// No turn-by-turn data exists yet, so walking shows heading and arrival.
+// "Head toward" is the current (blue) row until the last 50 m, then "Arrive" takes over.
+List<NavigationInstruction> _walkInstructions(TripLeg leg, double metersLeft) {
+  final nearArrival = metersLeft <= 50;
+  return [
+    NavigationInstruction(
+      icon: Icons.north,
+      label: 'Head toward ${leg.to.name}',
+      isCurrent: !nearArrival,
+      isPassed: nearArrival,
+    ),
+    NavigationInstruction(
+      icon: Icons.location_on_outlined,
+      label: 'Arrive at ${leg.to.name}',
+      isArrival: true,
+      isCurrent: nearArrival,
+    ),
+  ];
+}
 
 // GET ON, the next few stops (passed ones are marked), then GET OFF.
 List<NavigationInstruction> _rideInstructions(
