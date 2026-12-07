@@ -8,6 +8,7 @@ import 'package:geolocator/geolocator.dart';
 import 'explore_screen.dart';
 import 'network_screen.dart';
 import 'chatbot_screen.dart';
+import 'history_screen.dart';
 import '../widgets/location_access_dialog.dart';
 import '../services/location_permission_service.dart';
 
@@ -32,6 +33,7 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
     const NetworkScreen(),
     const ChatbotScreen(),
+    const HistoryScreen(),
   ];
 
   @override
@@ -186,7 +188,12 @@ class _HomeScreenState extends State<HomeScreen> {
             NavigationDestination(
               icon: Icon(Icons.smart_toy_outlined),
               selectedIcon: Icon(Icons.smart_toy),
-              label: 'Larga',
+              label: 'Ask Larga!',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.schedule_outlined),
+              selectedIcon: Icon(Icons.schedule),
+              label: 'History',
             ),
           ],
         ),
