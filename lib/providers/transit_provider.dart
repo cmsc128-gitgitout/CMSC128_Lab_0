@@ -37,6 +37,27 @@ class TransitProvider extends ChangeNotifier {
 
   List<TransitRoute> get returningRoutes => _routes.where((r) => r.direction == 'returning').toList();
 
+  // One route per route number: the going one, or the only one if there is no going.
+  List<TransitRoute> get primaryRoutes {
+    final byNo = <String, TransitRoute>{};
+    for (final r in _routes) {
+      final existing = byNo[r.routeNo];
+      if (existing == null ||
+          (r.direction == 'going' && existing.direction != 'going')) {
+        byNo[r.routeNo] = r;
+      }
+    }
+    return byNo.values.toList(); // _routes is already sorted by route number
+  }
+
+  // The route with the same number but the other direction, or null.
+  TransitRoute? oppositeOf(TransitRoute route) {
+    for (final r in _routes) {
+      if (r.routeNo == route.routeNo && r.direction != route.direction) return r;
+    }
+    return null;
+  }
+
   // Boarding points flagged as terminals, sorted by name.
   List<BoardingPoint> get terminals =>
       (_points.values.where((p) => p.isTerminal).toList())
