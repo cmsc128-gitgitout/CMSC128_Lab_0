@@ -8,6 +8,7 @@ import '../utils/trip_colors.dart';
 import '../widgets/route_card.dart';
 import '../models/transit_route.dart';
 import '../widgets/route_mini_map.dart';
+import 'route_results_screen.dart';
 
 // Network tab: routes and terminals.
 class NetworkScreen extends StatefulWidget {
@@ -27,6 +28,28 @@ class _NetworkScreenState extends State<NetworkScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _openRouteDetails(
+    TransitProvider provider,
+    TransitRoute r,
+    String colorHex,
+  ) {
+    final option = provider.tripForRoute(r);
+    if (option == null) {
+      _toast('This route has no usable stops yet.');
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => RouteResultsScreen(
+          origin: option.legs.first.from,
+          destination: option.legs.last.to,
+          initialOption: option,
+          colorHex: colorHex,
+        ),
+      ),
+    );
   }
 
   @override
@@ -277,6 +300,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
         endLat: last?.lat,
         endLng: last?.lng,
         onViewMap: () => _toast('TODO: show route on map'),
+        onMapTap: () => _openRouteDetails(provider, r, colorHex),
       ),
     );
   }
