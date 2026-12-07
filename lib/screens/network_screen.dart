@@ -7,6 +7,7 @@ import '../utils/transport_labels.dart';
 import '../utils/trip_colors.dart';
 import '../widgets/route_card.dart';
 import '../models/transit_route.dart';
+import '../widgets/route_mini_map.dart';
 
 // Network tab: routes and terminals.
 class NetworkScreen extends StatefulWidget {
@@ -459,7 +460,10 @@ class _TerminalCardState extends State<_TerminalCard> {
                       widget.services.join('  ·  '),
                     ),
                   const SizedBox(height: 4),
-                  const _TerminalMapPlaceholder(),
+                  RouteMiniMap.pin(
+                    lat: widget.terminal.lat,
+                    lng: widget.terminal.lng,
+                  ),
                   const SizedBox(height: 12),
                   SizedBox(
                     width: double.infinity,
@@ -482,23 +486,6 @@ class _TerminalCardState extends State<_TerminalCard> {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-// Blank container where the terminal map will go later.
-class _TerminalMapPlaceholder extends StatelessWidget {
-  const _TerminalMapPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 112,
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: const Color(0xFFE3ECE5),
-        borderRadius: BorderRadius.circular(10),
       ),
     );
   }
