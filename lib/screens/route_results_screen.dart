@@ -257,126 +257,130 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
             ),
 
             // One header for every state; only the back action differs.
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: _TripHeader(
-                    origin: _origin.name,
-                    destination: _destination.name,
-                    onBack: _handleBack,
-                    onSwap: _swap,
+            if (selectedOption == null)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: _TripHeader(
+                      origin: _origin.name,
+                      destination: _destination.name,
+                      onBack: _handleBack,
+                      onSwap: _swap,
+                    ),
+                  ),
+                ),
+              )
+            else if (_tripCompleted || _tripCancelled)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: TripArrivalBanner(
+                  destination: _destination.name,
+                  title:
+                      _tripCancelled ? 'Trip ended early' : "You've arrived!",
+                  iconColor: _tripCancelled
+                      ? const Color(0xFFFF9800)
+                      : const Color(0xFF1261A6),
+                ),
+              )
+            else if (_isNavigating)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: LiveNavigationBanner(data: navigationData),
+              )
+            else
+              Positioned(
+                top: topInset + 16,
+                left: 16,
+                child: Material(
+                  color: const Color(0xFF1261A6),
+                  elevation: 5,
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    tooltip: 'Back to suggested routes',
+                    onPressed: _showSuggestedRoutes,
+                    icon: const Icon(Icons.arrow_back, color: Colors.white),
                   ),
                 ),
               ),
-            )
-          else if (_tripCompleted || _tripCancelled)
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: TripArrivalBanner(
-                destination: _destination.name,
-                title: _tripCancelled ? 'Trip ended early' : "You've arrived!",
-                iconColor: _tripCancelled
-                    ? const Color(0xFFFF9800)
-                    : const Color(0xFF1261A6),
-              ),
-            )
-          else if (_isNavigating)
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: LiveNavigationBanner(data: navigationData),
-            )
-          else
-            Positioned(
-              top: topInset + 16,
-              left: 16,
-              child: Material(
-                color: const Color(0xFF1261A6),
-                elevation: 5,
-                shape: const CircleBorder(),
-                child: IconButton(
-                  tooltip: 'Back to suggested routes',
-                  onPressed: _showSuggestedRoutes,
-                  icon: const Icon(Icons.arrow_back, color: Colors.white),
+
+            if (_options.isEmpty)
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: _NoRouteCard(
+                  origin: _origin.name,
+                  destination: _destination.name,
+                ),
+              )
+            else if (selectedOption != null)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height:
+                    size.height *
+                    (_isNavigating
+                        ? 0.48
+                        : _tripCompleted || _tripCancelled
+                        ? 0.35
+                        : 0.52),
+                child: _isNavigating
+                    ? LiveNavigationSheet(
+                        data: navigationData,
+                        onCancel: _cancelNavigation,
+                        onFinish: _finishNavigation,
+                        onNextStep: _navigationStep < 2
+                            ? _advanceNavigationStep
+                            : null,
+                      )
+                    : (_tripCompleted || _tripCancelled
+                          ? TripCompletionSheet(
+                              durationMinutes: selectedOption.durationMinutes,
+                              distanceKm: selectedOption.distanceKm,
+                              fare: _discounted
+                                  ? selectedOption.discountedFare
+                                  : selectedOption.fare,
+                              title: _tripCancelled
+                                  ? 'Trip cancelled'
+                                  : 'Trip complete',
+                              subtitle: _tripCancelled
+                                  ? 'You ended this trip before arriving'
+                                  : 'Saved to your trip history',
+                              mascotAsset: _tripCancelled
+                                  ? 'assets/images/mascot_sad.png'
+                                  : 'assets/images/mascot.png',
+                              onBackToHome: () => Navigator.of(context)
+                                  .popUntil((route) => route.isFirst),
+                            )
+                          : RouteDetailsSheet(
+                              option: selectedOption,
+                              label:
+                                  tripLabel(_options.indexOf(selectedOption)),
+                              color:
+                                  tripColor(_options.indexOf(selectedOption)),
+                              discounted: _discounted,
+                              onStart: _startNavigation,
+                            )),
+              )
+            else
+              Positioned.fill(
+                child: SuggestedRoutesSheet(
+                  key: ObjectKey(_options),
+                  options: _options,
+                  onSelected: _selectOption,
+                  discounted: _discounted,
+                  onDiscountedChanged: _setDiscounted,
                 ),
               ),
-            ),
-
-          if (_options.isEmpty)
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: _NoRouteCard(
-                origin: _origin.name,
-                destination: _destination.name,
-              ),
-            )
-          else if (selectedOption != null)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height:
-                  size.height *
-                  (_isNavigating
-                      ? 0.48
-                      : _tripCompleted || _tripCancelled
-                      ? 0.35
-                      : 0.52),
-              child: _isNavigating
-                  ? LiveNavigationSheet(
-                      data: navigationData,
-                      onCancel: _cancelNavigation,
-                      onFinish: _finishNavigation,
-                      onNextStep: _navigationStep < 2
-                          ? _advanceNavigationStep
-                          : null,
-                    )
-                  : _tripCompleted || _tripCancelled
-                  ? TripCompletionSheet(
-                      durationMinutes: selectedOption.durationMinutes,
-                      distanceKm: selectedOption.distanceKm,
-                      fare: _discounted
-                          ? selectedOption.discountedFare
-                          : selectedOption.fare,
-                      title: _tripCancelled
-                          ? 'Trip cancelled'
-                          : 'Trip complete',
-                      subtitle: _tripCancelled
-                          ? 'You ended this trip before arriving'
-                          : 'Saved to your trip history',
-                      mascotAsset: _tripCancelled
-                          ? 'assets/images/mascot_sad.png'
-                          : 'assets/images/mascot.png',
-                      onBackToHome: () =>
-                          Navigator.of(context)
-                              .popUntil((route) => route.isFirst),
-                    )
-                  : RouteDetailsSheet(
-                      option: selectedOption,
-                      label: tripLabel(_options.indexOf(selectedOption)),
-                      color: tripColor(_options.indexOf(selectedOption)),
-                      discounted: _discounted,
-                      onStart: _startNavigation,
-                    ),
-            )
-          else
-            Positioned.fill(
-              child: SuggestedRoutesSheet(
-                key: ObjectKey(_options),
-                options: _options,
-                onSelected: _selectOption,
-                discounted: _discounted,
-                onDiscountedChanged: _setDiscounted,
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
