@@ -23,6 +23,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
 
   int _tab = 0;
   int _filter = 0; // UI-only for now
+  final Set<String> _returning = {}; // route numbers showing their returning direction
 
   void _toast(String message) {
     ScaffoldMessenger.of(context)
@@ -242,7 +243,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
   }
 
   Widget _buildRoutes(TransitProvider provider) {
-    final routes = provider.routes;
+    final routes = provider.primaryRoutes;
     if (routes.isEmpty) {
       return const Center(child: Text('No routes found'));
     }
@@ -263,10 +264,15 @@ class _NetworkScreenState extends State<NetworkScreen> {
 
   Widget _routeCard(
     TransitProvider provider,
-    TransitRoute r, {
+    TransitRoute primary, {
     required String colorHex,
     required bool initiallyExpanded,
   }) {
+    // Which route to show: the going one, or its returning pair.
+    final opposite = provider.oppositeOf(primary);
+    final isReturning = opposite != null && _returning.contains(primary.routeNo);
+    final r = isReturning ? opposite! : primary;
+
     // Use the full route geometry, falling back to known stops in order.
     final first = r.stopIds.length >= 2
         ? provider.stopById(r.stopIds.first)
@@ -281,16 +287,17 @@ class _NetworkScreenState extends State<NetworkScreen> {
     }
     final routePath = r.path.length >= 2 ? r.path : stopPath;
     final regular = r.minFare > 0 ? r.minFare : null;
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: RouteCard(
-        key: ValueKey(r.id), // keeps expand/collapse state on the right card
+        key: ValueKey(primary.routeNo), // same card for both directions
         initiallyExpanded: initiallyExpanded,
         routeNo: r.routeNo,
         badge: transportBadge(provider.modeName(r.transportModeId)),
         title: r.name,
-        via: '', // no "via" field in the data yet -> e.g. 'CPU Jeep'
-        travelTime: '', // no travel time in the data yet -> e.g. '~35 min'
+        via: '',
+        travelTime: '',
         regularFare: regular,
         dropOffs: r.stopIds.skip(1).map<String>(provider.stopName).toList(),
         routePath: routePath,
@@ -299,7 +306,15 @@ class _NetworkScreenState extends State<NetworkScreen> {
         startLng: first?.lng,
         endLat: last?.lat,
         endLng: last?.lng,
-        onViewMap: () => _toast('TODO: show route on map'),
+        isReturning: isReturning,
+        hasReturning: opposite != null,
+        onDirectionChanged: (returning) => setState(() {
+          if (returning) {
+            _returning.add(primary.routeNo);
+          } else {
+            _returning.remove(primary.routeNo);
+          }
+        }),
         onMapTap: () => _openRouteDetails(provider, r, colorHex),
       ),
     );
