@@ -1,14 +1,27 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
 
 import '../utils/app_theme.dart';
 import '../models/boarding_point.dart';
 import '../providers/transit_provider.dart';
+import '../services/location_permission_service.dart';
+import '../widgets/location_access_dialog.dart';
 import '../widgets/location_field.dart';
 import '../widgets/place_tile.dart';
 import '../widgets/search_section_label.dart';
+
+import '../widgets/error_state.dart';
+import '../widgets/location_timeout_dialog.dart';
+
 import 'choose_on_map_screen.dart';
 import 'route_results_screen.dart';
+
+// Test only: flutter run --dart-define=FORCE_GPS_TIMEOUT=true
+const _forceGpsTimeout = bool.fromEnvironment('FORCE_GPS_TIMEOUT');
 
 // Which of the two inputs the user is currently editing.
 enum _Field { origin, destination }
@@ -16,10 +29,15 @@ enum _Field { origin, destination }
 // Plan your trip screen: start and destination inputs
 // has results container (for either recents / live suggestions) below.
 class PlanTripScreen extends StatefulWidget {
-  const PlanTripScreen({super.key, this.locEnabled = false});
+  const PlanTripScreen({
+    super.key,
+    this.locEnabled = false,
+    this.locationPermissionService,
+  });
 
   // Whether live loc is available. Placeholder flag until the location feature exists.
   final bool locEnabled;
+  final LocationPermissionService? locationPermissionService;
 
   @override
   State<PlanTripScreen> createState() => _PlanTripScreenState();
@@ -30,6 +48,11 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   final _destCtrl = TextEditingController();
   final _originFocus = FocusNode();
   final _destFocus = FocusNode();
+  late bool _locationEnabled = widget.locEnabled;
+  late final LocationPermissionService _locationPermissionService =
+      widget.locationPermissionService ?? LocationPermissionService();
+  bool _locationDialogVisible = false;
+  bool _locationRequestInProgress = false;
 
   // The field the list below belongs to; follows focus
   _Field _active = _Field.destination;
@@ -43,15 +66,21 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   // Text shown in the start field when the user's location is used
   static const _currentLocLabel = 'Your Location';
 
+  // Id for the GPS start. It is not a real stop, so it gets its own id.
+  static const _gpsId = 'current_location';
+
   // Runs once when the screen opens. 
   // Sets up the listeners that keep _active in sync with whichever field has focus.
   @override
   void initState() {
     super.initState();
 
-    // Location on: start is prefilled. 
+    // Location on: start is prefilled.
     // Location off: start stays empty and shows its hint so the user picks a start themselves.
-    if (widget.locEnabled) _originCtrl.text = _currentLocLabel;
+    if (_locationEnabled) {
+      _originCtrl.text = _currentLocLabel;
+      _fillCurrentLocation();
+    }
 
     _originFocus.addListener(() {
       if (!_originFocus.hasFocus) return;
@@ -59,7 +88,10 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
       // Select the "Your location" label so typing replaces it
       if (_originCtrl.text == _currentLocLabel) {
-        _originCtrl.selection = TextSelection(baseOffset: 0, extentOffset: _originCtrl.text.length);
+        _originCtrl.selection = TextSelection(
+          baseOffset: 0,
+          extentOffset: _originCtrl.text.length,
+        );
       }
     });
 
@@ -79,6 +111,20 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     super.dispose();
   }
 
+  @override
+  void didUpdateWidget(covariant PlanTripScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.locEnabled != widget.locEnabled) {
+      setState(() {
+        _locationEnabled = widget.locEnabled;
+        if (_locationEnabled) {
+          _setText(_originCtrl, _currentLocLabel);
+          _fillCurrentLocation();
+        }
+      });
+    }
+  }
+
   // Controller of the field the user is currently editing.
   TextEditingController get _activeCtrl =>
       _active == _Field.origin ? _originCtrl : _destCtrl;
@@ -86,7 +132,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   // True when both fields hold the same picked stop.
   // Shows the inline error and blocks the results screen; clears itself as soon as either field changes.
   bool get _sameStops =>
-      _origin != null && _destination != null && _origin!.id == _destination!.id;
+      _origin != null &&
+      _destination != null &&
+      _origin!.id == _destination!.id;
 
   // Sets a field's text and keeps the cursor at the end (Assigning controller.text directly can reset the cursor position)
   void _setText(TextEditingController ctrl, String text) {
@@ -108,7 +156,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     });
   }
 
-  // Fills the active field with the picked stop and remembers it. 
+  // Fills the active field with the picked stop and remembers it.
   // Then focus moves to the other field if it is still empty, so the user can finish the trip.
   void _pick(BoardingPoint stop) {
     // remember it for next time (shared history, max 7, saved on the device)
@@ -148,6 +196,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     if (origin == null || destination == null) return;
 
     if (_sameStops) return; // the inline banner explains why
+    if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
     
     Navigator.of(context).push(
       MaterialPageRoute(
@@ -177,30 +226,34 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   }
 
   // Recents shown while the active field is empty.
-  List<BoardingPoint> _recents(TransitProvider transit) => transit.recentSearches
+  List<BoardingPoint> _recents(TransitProvider transit) => transit
+      .recentSearches
       .map(transit.stopByName)
       .whereType<BoardingPoint>()
       .toList();
 
   // True when the stop's name is in the saved history.
-  bool _isRecent(TransitProvider transit, BoardingPoint stop) => transit.recentSearches.any(
-    (s) => s.toLowerCase() == stop.name.toLowerCase());
+  bool _isRecent(TransitProvider transit, BoardingPoint stop) => transit
+      .recentSearches
+      .any((s) => s.toLowerCase() == stop.name.toLowerCase());
 
-  // Live suggestions from provider's stops search. 
+  // Live suggestions from provider's stops search.
   // Matching recents come first so they keep their clock icon.
-  List<BoardingPoint> _search(TransitProvider transit, String query) => transit.searchStops(query);
+  List<BoardingPoint> _search(TransitProvider transit, String query) =>
+      transit.searchStops(query);
 
   // Opens the map pin picker and fills the field that was active when tapped.
   // TODO: store picked.lat / picked.lng once the shared place model exists.
   Future<void> _chooseOnMap() async {
     // Capture now: focus (and so _active) can change while the map is open.
     final target = _active;
-    
 
-    final picked = await Navigator.of(context).push<({double lat, double lng, String name})>(
-      MaterialPageRoute(
-        builder: (_) => ChooseOnMapScreen(isStart: target == _Field.origin)),
-    );
+    final picked = await Navigator.of(context)
+        .push<({double lat, double lng, String name})>(
+          MaterialPageRoute(
+            builder: (_) => ChooseOnMapScreen(isStart: target == _Field.origin),
+          ),
+        );
     if (picked == null || !mounted) return;
 
     setState(() {
@@ -217,18 +270,179 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   }
 
   // "Use my current location".
-  void _useCurrentLocation() {
-    // Location already on: just refill the start.
-    if (widget.locEnabled) {
-      setState(() {
-        _setText(_originCtrl, _currentLocLabel);
-        _origin = null;
-      });
-      _focusNextEmpty(_Field.origin);
+  Future<void> _useCurrentLocation() async {
+    // Location already on: just refill the start with real coordinates.
+    if (_locationEnabled) {
+      await _fillCurrentLocation();
       return;
     }
-    // TODO(feat/user-location): show LocationAccessDialog, request access through
-    // LocationPermissionService, then fill the start with _currentLocLabel.
+    
+    if (_locationDialogVisible || _locationRequestInProgress) return;
+    _locationDialogVisible = true;
+    try {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => LocationAccessDialog(
+          isLocationServicesOff: true,
+          actionLabel: 'Allow location access',
+          onAllow: _requestLocationPermission,
+        ),
+      );
+    } finally {
+      _locationDialogVisible = false;
+    }
+  }
+
+  // Checks GPS can return a position within 10 s before filling "Your Location".
+  Future<void> _fillCurrentLocation() async {
+    try {
+      if (_forceGpsTimeout) throw TimeoutException('forced for testing');
+      
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 10),
+        ),
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _setText(_originCtrl, _currentLocLabel);
+        _origin = BoardingPoint(
+          id: _gpsId,
+          name: _currentLocLabel,
+          lat: pos.latitude,
+          lng: pos.longitude,
+        );
+      });
+
+      // Opens the results when the destination is already picked.
+      _focusNextEmpty(_Field.origin);
+
+    } catch (_) {
+      // Timeout, permission denied or location services off.
+      if (!mounted) return;
+
+      if (_originCtrl.text == _currentLocLabel) {
+        setState(() {
+          _setText(_originCtrl, '');
+          _origin = null;
+        });
+      }
+
+      // The start field is left untouched, so it falls back to empty "Start location".
+      await showDialog<void>(
+        context: context,
+        builder: (_) => LocationTimeoutDialog(
+          onTryAgain: _fillCurrentLocation,
+          onChooseOnMap: () => _originFocus.requestFocus(),
+        ),
+      );
+    }
+  }
+
+  Future<void> _requestLocationPermission() async {
+    if (_locationRequestInProgress) return;
+    _locationRequestInProgress = true;
+    try {
+      final outcome = await _locationPermissionService.requestAccess();
+      if (!mounted) return;
+
+      switch (outcome) {
+        case LocationAccessOutcome.granted:
+          setState(() => _locationEnabled = true);
+          await _fillCurrentLocation();
+          break;
+        case LocationAccessOutcome.servicesDisabled:
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                kIsWeb
+                    ? 'Location services are turned off. Enable location in your browser settings.'
+                    : 'Location services are turned off. Enable them to use location.',
+              ),
+              action: kIsWeb
+                  ? null
+                  : SnackBarAction(
+                      label: 'Settings',
+                      onPressed: _openLocationSettings,
+                    ),
+            ),
+          );
+          break;
+        case LocationAccessOutcome.denied:
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Location permission was denied.')),
+          );
+          break;
+        case LocationAccessOutcome.deniedForever:
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Text(
+                'Location access is blocked. Enable it in app settings.',
+              ),
+              action: kIsWeb
+                  ? null
+                  : SnackBarAction(
+                      label: 'App settings',
+                      onPressed: Geolocator.openAppSettings,
+                    ),
+            ),
+          );
+          break;
+        case LocationAccessOutcome.unableToDetermine:
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Could not determine location permission.'),
+            ),
+          );
+          break;
+      }
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Could not request location permission: ${error.message ?? error.code}',
+          ),
+        ),
+      );
+    } finally {
+      _locationRequestInProgress = false;
+    }
+  }
+
+  Future<void> _openLocationSettings() async {
+    if (kIsWeb) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enable location in your browser settings.'),
+        ),
+      );
+      return;
+    }
+
+    try {
+      final opened = await Geolocator.openLocationSettings();
+      if (!mounted || opened) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not open location settings. Enable location services manually.',
+          ),
+        ),
+      );
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Could not open location settings: ${error.message ?? error.code}',
+          ),
+        ),
+      );
+    }
   }
 
   // Container below the fields:
@@ -239,17 +453,6 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     // Both states reuse the provider's own flags and retry.
     if (transit.isLoading) {
       return const Center(child: CircularProgressIndicator());
-    }
-    if (transit.error != null) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(transit.error!, textAlign: TextAlign.center),
-            TextButton(onPressed: transit.load, child: const Text('Try again')),
-          ],
-        ),
-      );
     }
 
     final isTyping = _query.isNotEmpty;
@@ -269,9 +472,16 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
               color: AppTheme.iconBox,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(Icons.map_outlined, size: 22, color: AppTheme.primary),
+            child: const Icon(
+              Icons.map_outlined,
+              size: 22,
+              color: AppTheme.primary,
+            ),
           ),
-          title: const Text('Choose on map', style: TextStyle(fontWeight: FontWeight.w700, color: Colors.black)),
+          title: const Text(
+            'Choose on map',
+            style: TextStyle(fontWeight: FontWeight.w700, color: Colors.black),
+          ),
           onTap: _chooseOnMap,
         ),
 
@@ -285,22 +495,31 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                 color: AppTheme.iconBox,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.my_location, size: 22, color: AppTheme.primary),
+              child: const Icon(
+                Icons.my_location,
+                size: 22,
+                color: AppTheme.primary,
+              ),
             ),
             title: const Text(
               'Use my current location',
-              style: TextStyle(fontWeight: FontWeight.w700, color: Colors.black),
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: Colors.black,
+              ),
             ),
-            subtitle: widget.locEnabled
+            subtitle: _locationEnabled
                 ? null
                 : const Text(
-                  'Location is off',
-                  style: TextStyle(fontSize: 12, color: AppTheme.mutedText),
-                ),
+                    'Location is off',
+                    style: TextStyle(fontSize: 12, color: AppTheme.mutedText),
+                  ),
             onTap: _useCurrentLocation,
           ),
 
-        if (stops.isEmpty)
+        if (transit.error != null)
+          ErrorState(title: 'Couldn’t load places', onRetry: transit.load)
+        else if (stops.isEmpty)
           (isTyping
               ? const _NoResults(
                   asset: 'assets/images/mascot_no_results.png',
@@ -315,16 +534,16 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           SectionLabel(
             isTyping ? 'SUGGESTIONS' : 'RECENT',
             trailing: isTyping
-              ? null
-              : TextButton(
-                onPressed: transit.clearRecentSearches, 
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 32),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: const Text('Clear'),
-              ),
+                ? null
+                : TextButton(
+                    onPressed: transit.clearRecentSearches,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 32),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text('Clear'),
+                  ),
           ),
           for (final stop in stops)
             if (isTyping)
@@ -335,7 +554,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                 isRecent: _isRecent(transit, stop),
                 onTap: () => _pick(stop),
               )
-            else 
+            else
               // Recents: tile with a remove X on the right
               Row(
                 children: [
@@ -354,7 +573,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                   ),
                 ],
               ),
-        ]
+        ],
       ],
     );
   }
@@ -365,7 +584,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      // Header: blue bar, back arrow, title 
+      // Header: blue bar, back arrow, title
       appBar: AppBar(
         centerTitle: false,
         title: const Text(
@@ -387,32 +606,35 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                     child: Column(
                       children: [
                         LocationField(
-                          controller: _originCtrl, 
-                          focusNode: _originFocus, 
-                          hint: 'Start location', 
-                          icon: Icons.circle, 
+                          controller: _originCtrl,
+                          focusNode: _originFocus,
+                          hint: 'Start location',
+                          icon: Icons.circle,
                           iconSize: 12,
-                          iconColor: AppTheme.primary, 
-                          emphasized: _originCtrl.text == _currentLocLabel,   
-                          onChanged: (_) => setState(() => _origin = null),         // origin field
+                          iconColor: AppTheme.primary,
+                          emphasized: _originCtrl.text == _currentLocLabel,
+                          onChanged: (_) =>
+                              setState(() => _origin = null), // origin field
                         ),
                         const SizedBox(height: 10),
                         LocationField(
-                          controller: _destCtrl, 
-                          focusNode: _destFocus, 
-                          hint: 'Where to?', 
+                          controller: _destCtrl,
+                          focusNode: _destFocus,
+                          hint: 'Where to?',
                           icon: Icons.location_on_outlined,
                           iconColor: AppTheme.destination,
-                          autofocus: true, 
-                          hasError: _sameStops,           
-                          onChanged: (_) => setState(() => _destination = null),    // destination field
+                          autofocus: true,
+                          hasError: _sameStops,
+                          onChanged: (_) => setState(
+                            () => _destination = null,
+                          ), // destination field
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(width: 12),
                   IconButton.outlined(
-                    onPressed: _swap, 
+                    onPressed: _swap,
                     tooltip: 'Swap start and destination',
                     style: IconButton.styleFrom(
                       backgroundColor: Colors.white,
@@ -457,7 +679,7 @@ class _NoResults extends StatelessWidget {
           Image.asset(
             asset,
             width: 200,
-            errorBuilder: (_, __, ___) => const Icon(
+            errorBuilder: (_, _, _) => const Icon(
               Icons.search_off,
               size: 72,
               color: AppTheme.mutedText,
@@ -475,7 +697,11 @@ class _NoResults extends StatelessWidget {
             Text(
               message!,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14, color: AppTheme.mutedText, height: 1.4),
+              style: const TextStyle(
+                fontSize: 14,
+                color: AppTheme.mutedText,
+                height: 1.4,
+              ),
             ),
           ],
         ],

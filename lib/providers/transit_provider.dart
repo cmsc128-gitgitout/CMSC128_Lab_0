@@ -37,6 +37,27 @@ class TransitProvider extends ChangeNotifier {
 
   List<TransitRoute> get returningRoutes => _routes.where((r) => r.direction == 'returning').toList();
 
+  // One route per route number: the going one, or the only one if there is no going.
+  List<TransitRoute> get primaryRoutes {
+    final byNo = <String, TransitRoute>{};
+    for (final r in _routes) {
+      final existing = byNo[r.routeNo];
+      if (existing == null ||
+          (r.direction == 'going' && existing.direction != 'going')) {
+        byNo[r.routeNo] = r;
+      }
+    }
+    return byNo.values.toList(); // _routes is already sorted by route number
+  }
+
+  // The route with the same number but the other direction, or null.
+  TransitRoute? oppositeOf(TransitRoute route) {
+    for (final r in _routes) {
+      if (r.routeNo == route.routeNo && r.direction != route.direction) return r;
+    }
+    return null;
+  }
+
   // Boarding points flagged as terminals, sorted by name.
   List<BoardingPoint> get terminals =>
       (_points.values.where((p) => p.isTerminal).toList())
@@ -184,13 +205,6 @@ class TransitProvider extends ChangeNotifier {
       _points = {for (final p in points) p.id: p};
       _routes = [...going, ...returning]
         ..sort((a, b) => a.routeNo.compareTo(b.routeNo));
-
-        //for checkinh  stopids
-      // for (final route in _routes) {
-      //   final stops = stopsForRoute(route);
-      //   debugPrint('VERIFIED ${route.id}: matched ${stops.length}/${route.stopIds.length} stops');
-      // }
-
     } catch (e) {
       debugPrint('TransitProvider.load failed: $e');
       _error = 'Could not load data. Check your connection and try again.';
@@ -220,9 +234,6 @@ class TransitProvider extends ChangeNotifier {
     return stops;
   }
 
-
-
-
   // "First stop → last stop" for a route, or '' if it has no stops.
   String routeEndpoints(TransitRoute route) {
     if (route.stopIds.isEmpty) return '';
@@ -240,83 +251,6 @@ class TransitProvider extends ChangeNotifier {
     return modeIds.map(modeName).where((n) => n.isNotEmpty).toList();
   }
 
-  // List<TripOptions> planTrip ({
-  //   required String fromStopId,
-  //   required String toStopId,
-  //   int maxTransfers = 2 //default is 2 transfers
-
-  // }) {
-
-  //   //check if given params empty
-  //   if(fromStopId.isEmpty || toStopId.isEmpty) {
-  //     return [];
-  //   }
-  //   //check if given the same 
-  //   if(fromStopId == toStopId) {
-  //     return [];
-  //   }
-
-  //   //to store the trips
-  //   final List<TripOptions> results = [];
-  //   // Queue holds partial journeys (lists of legs) still being explored
-  //   final List<List<TripLeg>> queue = [];
-
-  //   //  add to queue with every route that starts at fromStopId
-  //   for (final route in _routes) {
-  //     final startIdx = route.stopIds.indexOf(fromStopId);
-  //     if (startIdx == -1) continue;
-
-  //     for (int i = startIdx + 1; i < route.stopIds.length; i++) {
-  //       final nextStop = route.stopIds[i];
-  //       final leg = TripLeg(
-  //         route: route,
-  //         startStopId: fromStopId,
-  //         endStopId: nextStop,
-  //       );
-
-  //       if (nextStop == toStopId) { 
-  //         results.add(TripOptions(legs: [leg])); //direct trip
-  //       } else if (maxTransfers>0) {
-  //         queue.add([leg]); 
-  //       }
-  //     }
-  //   }
-
-  //   // expan by level
-  //   while (queue.isNotEmpty) {
-  //     final currentLegs = queue.removeAt(0);
-  //     final lastLeg = currentLegs.last;
-  //     final usedRouteIds = currentLegs.map((l) => l.route.id).toSet();
-
-  //     for (final route in _routes) {
-  //       if (usedRouteIds.contains(route.id)) continue; // avoid same route
-
-  //       final boardIdx=route.stopIds.indexOf(lastLeg.endStopId);
-  //       if (boardIdx == -1) continue;
-
-  //       for (int i = boardIdx + 1; i < route.stopIds.length; i++) {
-  //         final nextStop = route.stopIds[i];
-  //         final newLegs = [
-  //           ...currentLegs,
-  //           TripLeg(
-  //             route: route,
-  //             startStopId: lastLeg.endStopId,
-  //             endStopId: nextStop,
-  //           ),
-  //         ]; 
-
-  //         if (nextStop == toStopId) {
-  //           results.add(TripOptions(legs: newLegs));
-  //         } else if (newLegs.length <= maxTransfers) {
-  //           queue.add(newLegs);
-  //         }
-  //       }
-  //     }
-  //   }
-
-  //   return results;
-  // }
-
   List<TripOption> planTrip({
       required BoardingPoint origin,
       required BoardingPoint destination,
@@ -329,6 +263,22 @@ class TransitProvider extends ChangeNotifier {
         modeName: modeName,
       );
     }
+
+  // One route as a single-ride trip (first stop to last stop), or null if
+  // the route has no usable stops.
+  TripOption? tripForRoute(TransitRoute route) {
+    final stops = stopsForRoute(route);
+    if (stops.length < 2) return null;
+    final trips = findTrips(
+      origin: stops.first,
+      destination: stops.last,
+      routes: [route],
+      stopById: stopById,
+      modeName: modeName,
+    );
+    return trips.isEmpty ? null : trips.first;
+  }
+
   // all boarding points so the planner can look for stops near a map point
   List<BoardingPoint> get allStops => _points.values.toList();
 
