@@ -162,7 +162,7 @@ class RouteDetailsSheet extends StatelessWidget {
 
             // Start button, with side margins and a shadow like the mockup.
             Padding(
-              padding: const EdgeInsets.fromLTRB(_sidePad, 4, _sidePad, 20),
+              padding: const EdgeInsets.fromLTRB(_sidePad, 4, _sidePad, 10),
               child: SizedBox(
                 width: double.infinity,
                 height: 52,
