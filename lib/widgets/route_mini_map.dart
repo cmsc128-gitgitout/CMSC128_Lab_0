@@ -13,7 +13,20 @@ class RouteMiniMap extends StatefulWidget {
     required this.endLng,
     this.routePath = const [],
     this.routeColor = '#1261A6',
-  });
+  }) : pinOnly = false;
+
+  // One red pin at a single point (used by the terminal cards).
+  const RouteMiniMap.pin({
+    super.key,
+    required double lat,
+    required double lng,
+  }) : startLat = lat,
+       startLng = lng,
+       endLat = lat,
+       endLng = lng,
+       routePath = const [],
+       routeColor = '#D32F2F',
+       pinOnly = true;
 
   final double startLat;
   final double startLng;
@@ -21,6 +34,7 @@ class RouteMiniMap extends StatefulWidget {
   final double endLng;
   final List<List<double>> routePath;
   final String routeColor;
+  final bool pinOnly; // true = just a pin at the center, no route line
 
   @override
   State<RouteMiniMap> createState() => _RouteMiniMapState();
@@ -31,6 +45,7 @@ class _RouteMiniMapState extends State<RouteMiniMap> {
   static const _stopsSourceId = 'route-mini-map-stops-source';
   static const _lineLayerId = 'route-mini-map-line';
   static const _stopLayerId = 'route-mini-map-stops';
+  static const double _pinSize = 40;
 
   MapboxMap? _map;
   bool _styleLoaded = false;
@@ -105,6 +120,9 @@ class _RouteMiniMapState extends State<RouteMiniMap> {
       await style.removeStyleSource(_routeSourceId);
     }
 
+    // Pin mode: the pin is a Flutter icon on top of the map, not a map layer.
+    if (widget.pinOnly) return;
+
     final coordinates = _coordinatesFor(widget);
     await style.addSource(
       GeoJsonSource(id: _routeSourceId, data: _routeGeoJson(coordinates)),
@@ -159,23 +177,59 @@ class _RouteMiniMapState extends State<RouteMiniMap> {
       width: double.infinity,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
-        child: MapWidget(
-          styleUri: MapboxStyles.MAPBOX_STREETS,
-          textureView: true,
-          onMapCreated: (map) async {
-            _map = map;
-            final camera = await map.cameraForCoordinates(
-              points,
-              MbxEdgeInsets(top: 30, left: 30, bottom: 30, right: 30),
-              null,
-              null,
-            );
-            await map.setCamera(camera);
-          },
-          onStyleLoadedListener: (_) {
-            _styleLoaded = true;
-            unawaited(_drawRoute());
-          },
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // 1st child: the map. In pin mode touches pass through, so the
+            // map can't be dragged out from under the pin.
+            IgnorePointer(
+              ignoring: widget.pinOnly,
+              child: MapWidget(
+                styleUri: MapboxStyles.MAPBOX_STREETS,
+                textureView: true,
+                onMapCreated: (map) async {
+                  _map = map;
+                  if (widget.pinOnly) {
+                    await map.setCamera(
+                      CameraOptions(
+                        center: Point(
+                          coordinates: Position(
+                            widget.startLng,
+                            widget.startLat,
+                          ),
+                        ),
+                        zoom: 15,
+                      ),
+                    );
+                    return;
+                  }
+                  final camera = await map.cameraForCoordinates(
+                    points,
+                    MbxEdgeInsets(top: 30, left: 30, bottom: 30, right: 30),
+                    null,
+                    null,
+                  );
+                  await map.setCamera(camera);
+                },
+                onStyleLoadedListener: (_) {
+                  _styleLoaded = true;
+                  unawaited(_drawRoute());
+                },
+              ),
+            ),
+
+            // 2nd child: the pin, only for terminal cards.
+            // Moved up so the pin's tip sits on the map center.
+            if (widget.pinOnly)
+              Transform.translate(
+                offset: const Offset(0, -_pinSize * 5 / 12),
+                child: const Icon(
+                  Icons.location_on,
+                  size: _pinSize,
+                  color: Color(0xFFD32F2F),
+                ),
+              ),
+          ],
         ),
       ),
     );

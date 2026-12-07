@@ -19,11 +19,14 @@ class RouteResultsScreen extends StatefulWidget {
     super.key,
     required this.origin,
     required this.destination,
+    this.initialOption,
+    this.colorHex,
   });
 
   final BoardingPoint origin;
   final BoardingPoint destination;
-
+  final TripOption? initialOption;
+  final String? colorHex;
   @override
   State<RouteResultsScreen> createState() => _RouteResultsScreenState();
 }
@@ -53,8 +56,15 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
     super.initState();
     _origin = widget.origin;
     _destination = widget.destination;
-    _compute();
-  }
+    final preset = widget.initialOption;
+    if (preset != null) {
+      _options = [preset];
+      _selectedOption = preset;
+      _buildMapData();
+    } else {
+      _compute();
+    }
+  }  
 
   // Finds the trips for the current start/destination. Call inside setState when the screen is already showing.
   void _compute() {
@@ -66,23 +76,22 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
     _buildMapData();
   }
 
+  // The route card's color if given, otherwise the option's palette color.
+  String _hexFor(TripOption option) =>
+      widget.colorHex ?? tripColorHex(_options.indexOf(option));
+
   void _buildMapData() {
     final selected = _selectedOption;
 
     // Same color as the selected trip's card stripe.
-    final selectedHex =
-        selected == null ? null : tripColorHex(_options.indexOf(selected));
+    final selectedHex = selected == null ? null : _hexFor(selected);
 
     if (selected == null) {
-      // Spread the trips side by side so shared roads don't overlap.
-      const gap = 4.0; // match the line width
-      final count = _options.length;
       _lines = [
         for (var i = _options.length - 1; i >= 0; i--)
           MapLine(
             coordinates: _options[i].path,
             colorHex: tripColorHex(i),
-            offset: (i - (count - 1) / 2) * gap,
             label: tripLabel(i),
           ),
       ];
@@ -127,6 +136,10 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
   }
 
   void _showSuggestedRoutes() {
+    if (widget.initialOption != null) {
+      Navigator.of(context).maybePop(); // opened from a route card
+      return;
+    }
     setState(() {
       _selectedOption = null;
       _buildMapData();
@@ -269,7 +282,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                   : RouteDetailsSheet(
                       option: selectedOption,
                       label: tripLabel(_options.indexOf(selectedOption)),
-                      color: tripColor(_options.indexOf(selectedOption)),
+                      color: colorFromHex(_hexFor(selectedOption)),
                       discounted: _discounted,
                       onStart: _startNavigation,
                     ),

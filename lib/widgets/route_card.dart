@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
 import 'route_mini_map.dart';
+import 'route_no_badge.dart';
 
 // Expandable card for one route. Fares show "TBD" when no fare is given.
 class RouteCard extends StatefulWidget {
   const RouteCard({
     super.key,
     this.badge = '',
+    this.routeNo = '',
     this.title = '',
     this.via = '',
     this.travelTime = '',
@@ -14,7 +16,10 @@ class RouteCard extends StatefulWidget {
     this.regularFare,
     this.discountedFare,
     this.dropOffs = const [],
-    this.onViewMap,
+    this.isReturning = false,
+    this.hasReturning = true,
+    this.onDirectionChanged,
+    this.onMapTap,
     this.initiallyExpanded = false,
     this.routePath = const [],
     this.routeColor = '#1261A6',
@@ -25,6 +30,7 @@ class RouteCard extends StatefulWidget {
   });
 
   final String badge; // vehicle label, e.g. JEEP / E-BUS
+  final String routeNo; // e.g. JR10, shown in the light blue label
   final String title; // e.g. route name
   final String via; // e.g. "CPU Jeep" (rendered as "via CPU Jeep")
   final String travelTime; // e.g. "~35 min"
@@ -36,7 +42,10 @@ class RouteCard extends StatefulWidget {
   final double? startLng;
   final double? endLat;
   final double? endLng;
-  final VoidCallback? onViewMap;
+  final bool isReturning; // which direction the card is showing
+  final bool hasReturning; // false = no returning route, button disabled
+  final ValueChanged<bool>? onDirectionChanged; // true = returning
+  final VoidCallback? onMapTap;
   final bool initiallyExpanded;
   final List<List<double>> routePath;
   final String routeColor;
@@ -47,6 +56,7 @@ class RouteCard extends StatefulWidget {
 
 class _RouteCardState extends State<RouteCard> {
   late bool _expanded = widget.initiallyExpanded;
+  bool _showAllStops = false;
 
   List<List<double>> get _routeCoordinates =>
       widget.routePath.where((point) => point.length >= 2).toList();
@@ -65,9 +75,15 @@ class _RouteCardState extends State<RouteCard> {
       ].join(' · ');
 
   String get _fareText {
-    final fare = widget.discountedFare;
+    final fare = widget.regularFare;
     if (fare == null) return 'TBD';
     return '₱${fare.toStringAsFixed(fare % 1 == 0 ? 0 : 2)}';
+  }
+
+  @override
+  void didUpdateWidget(covariant RouteCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isReturning != widget.isReturning) _showAllStops = false;
   }
 
   // The map only. RouteMiniMap handles its own size and rounded corners.
@@ -79,20 +95,29 @@ class _RouteCardState extends State<RouteCard> {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-      child: RouteMiniMap(
-        startLat: start?[1] ?? widget.startLat!,
-        startLng: start?[0] ?? widget.startLng!,
-        endLat: end?[1] ?? widget.endLat!,
-        endLng: end?[0] ?? widget.endLng!,
-        routePath: path,
-        routeColor: widget.routeColor,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onMapTap,
+        // IgnorePointer: the map is a native view that would swallow the tap.
+        child: IgnorePointer(
+          child: RouteMiniMap(
+            startLat: start?[1] ?? widget.startLat!,
+            startLng: start?[0] ?? widget.startLng!,
+            endLat: end?[1] ?? widget.endLat!,
+            endLng: end?[0] ?? widget.endLng!,
+            routePath: path,
+            routeColor: widget.routeColor,
+          ),
+        ),
       ),
     );
   }
 
   Widget _buildDetails() {
-    final shown = widget.dropOffs.take(2).toList();
-    final extra = widget.dropOffs.length - shown.length;
+    const previewCount = 2;
+    final all = widget.dropOffs;
+    final shown = _showAllStops ? all : all.take(previewCount).toList();
+    final extra = all.length - previewCount;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
@@ -115,12 +140,65 @@ class _RouteCardState extends State<RouteCard> {
               child: Text(name, style: const TextStyle(fontSize: 13)),
             ),
           if (extra > 0)
-            Text(
-              '+ $extra more',
-              style: const TextStyle(fontSize: 11, color: Colors.black54),
+            InkWell(
+              borderRadius: BorderRadius.circular(6),
+              onTap: () => setState(() => _showAllStops = !_showAllStops),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _showAllStops ? 'Show less' : '+ $extra more',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF1261A6),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    Icon(
+                      _showAllStops
+                          ? Icons.keyboard_arrow_up
+                          : Icons.keyboard_arrow_down,
+                      size: 16,
+                      color: const Color(0xFF1261A6),
+                    ),
+                  ],
+                ),
+              ),
             ),
         ],
       ),
+    );
+  }
+
+  // One of the Going / Returning buttons
+  Widget _directionButton({
+    required String label,
+    required bool selected,
+    required VoidCallback? onTap,
+  }) {
+    return SizedBox(
+      height: 40,
+      child: selected
+          ? FilledButton(
+              onPressed: onTap,
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF1261A6),
+                shape: const StadiumBorder(),
+              ),
+              child: Text(label),
+            )
+          : OutlinedButton(
+              onPressed: onTap,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF1261A6),
+                side: const BorderSide(color: Color(0xFF75A9D7)),
+                shape: const StadiumBorder(),
+              ),
+              child: Text(label),
+            ),
     );
   }
 
@@ -140,25 +218,31 @@ class _RouteCardState extends State<RouteCard> {
         children: [
           InkWell(
             borderRadius: BorderRadius.circular(14),
-            onTap: () => setState(() => _expanded = !_expanded),
+            onTap: () => setState(() {
+              _expanded = !_expanded;
+              if (!_expanded) _showAllStops = false;
+            }),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
               child: Row(
                 children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE7F1FB),
-                      borderRadius: BorderRadius.circular(10),
+                  if (widget.routeNo.isNotEmpty)
+                    RouteNoBadge(routeNo: widget.routeNo)
+                  else
+                    Container(
+                      width: 38,
+                      height: 38,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE7F1FB),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        Icons.directions_bus_outlined,
+                        color: Color(0xFF1261A6),
+                        size: 21,
+                      ),
                     ),
-                    child: const Icon(
-                      Icons.directions_bus_outlined,
-                      color: Color(0xFF1261A6),
-                      size: 21,
-                    ),
-                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -211,7 +295,7 @@ class _RouteCardState extends State<RouteCard> {
                         ),
                       ),
                       const Text(
-                        'Student',
+                        'Regular',
                         style: TextStyle(
                           fontSize: 10,
                           color: Color(0xFF667085),
@@ -242,36 +326,23 @@ class _RouteCardState extends State<RouteCard> {
                       _buildMap(),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                        child: Row(
+                        child:Row(
                           children: [
                             Expanded(
-                              child: SizedBox(
-                                height: 40,
-                                child: OutlinedButton(
-                                  onPressed: widget.onViewMap,
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: const Color(0xFF1261A6),
-                                    side: const BorderSide(
-                                      color: Color(0xFF75A9D7),
-                                    ),
-                                    shape: const StadiumBorder(),
-                                  ),
-                                  child: const Text('Going'),
-                                ),
+                              child: _directionButton(
+                                label: 'Going',
+                                selected: !widget.isReturning,
+                                onTap: () => widget.onDirectionChanged?.call(false),
                               ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
-                              child: SizedBox(
-                                height: 40,
-                                child: FilledButton(
-                                  onPressed: widget.onViewMap,
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: const Color(0xFF1261A6),
-                                    shape: const StadiumBorder(),
-                                  ),
-                                  child: const Text('Returning'),
-                                ),
+                              child: _directionButton(
+                                label: 'Returning',
+                                selected: widget.isReturning,
+                                onTap: widget.hasReturning
+                                    ? () => widget.onDirectionChanged?.call(true)
+                                    : null,
                               ),
                             ),
                           ],

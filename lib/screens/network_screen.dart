@@ -7,6 +7,8 @@ import '../utils/transport_labels.dart';
 import '../utils/trip_colors.dart';
 import '../widgets/route_card.dart';
 import '../models/transit_route.dart';
+import '../widgets/route_mini_map.dart';
+import 'route_results_screen.dart';
 
 // Network tab: routes and terminals.
 class NetworkScreen extends StatefulWidget {
@@ -21,11 +23,34 @@ class _NetworkScreenState extends State<NetworkScreen> {
 
   int _tab = 0;
   int _filter = 0; // UI-only for now
+  final Set<String> _returning = {}; // route numbers showing their returning direction
 
   void _toast(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _openRouteDetails(
+    TransitProvider provider,
+    TransitRoute r,
+    String colorHex,
+  ) {
+    final option = provider.tripForRoute(r);
+    if (option == null) {
+      _toast('This route has no usable stops yet.');
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => RouteResultsScreen(
+          origin: option.legs.first.from,
+          destination: option.legs.last.to,
+          initialOption: option,
+          colorHex: colorHex,
+        ),
+      ),
+    );
   }
 
   @override
@@ -54,7 +79,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
           ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -218,7 +243,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
   }
 
   Widget _buildRoutes(TransitProvider provider) {
-    final routes = provider.routes;
+    final routes = provider.primaryRoutes;
     if (routes.isEmpty) {
       return const Center(child: Text('No routes found'));
     }
@@ -239,10 +264,15 @@ class _NetworkScreenState extends State<NetworkScreen> {
 
   Widget _routeCard(
     TransitProvider provider,
-    TransitRoute r, {
+    TransitRoute primary, {
     required String colorHex,
     required bool initiallyExpanded,
   }) {
+    // Which route to show: the going one, or its returning pair.
+    final opposite = provider.oppositeOf(primary);
+    final isReturning = opposite != null && _returning.contains(primary.routeNo);
+    final r = isReturning ? opposite! : primary;
+
     // Use the full route geometry, falling back to known stops in order.
     final first = r.stopIds.length >= 2
         ? provider.stopById(r.stopIds.first)
@@ -256,18 +286,19 @@ class _NetworkScreenState extends State<NetworkScreen> {
       if (stop != null) stopPath.add([stop.lng, stop.lat]);
     }
     final routePath = r.path.length >= 2 ? r.path : stopPath;
+    final regular = r.minFare > 0 ? r.minFare : null;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: RouteCard(
-        key: ValueKey(r.id), // keeps expand/collapse state on the right card
+        key: ValueKey(primary.routeNo), // same card for both directions
         initiallyExpanded: initiallyExpanded,
+        routeNo: r.routeNo,
         badge: transportBadge(provider.modeName(r.transportModeId)),
         title: r.name,
-        via: '', // no "via" field in the data yet -> e.g. 'CPU Jeep'
-        travelTime: '', // no travel time in the data yet -> e.g. '~35 min'
-        // Fares stay null (shows "TBD") until fare_rules arrive (sprint 2):
-        // discountedFare: ..., regularFare: ...,
+        via: '',
+        travelTime: '',
+        regularFare: regular,
         dropOffs: r.stopIds.skip(1).map<String>(provider.stopName).toList(),
         routePath: routePath,
         routeColor: colorHex,
@@ -275,7 +306,16 @@ class _NetworkScreenState extends State<NetworkScreen> {
         startLng: first?.lng,
         endLat: last?.lat,
         endLng: last?.lng,
-        onViewMap: () => _toast('TODO: show route on map'),
+        isReturning: isReturning,
+        hasReturning: opposite != null,
+        onDirectionChanged: (returning) => setState(() {
+          if (returning) {
+            _returning.add(primary.routeNo);
+          } else {
+            _returning.remove(primary.routeNo);
+          }
+        }),
+        onMapTap: () => _openRouteDetails(provider, r, colorHex),
       ),
     );
   }
@@ -297,9 +337,9 @@ class _NetworkScreenState extends State<NetworkScreen> {
               terminal: terminals[i],
               services: provider.modeNamesServing(terminals[i].id),
               initiallyExpanded: i == 0,
+              address: terminals[i].address,
               // Hook these up once BoardingPoint has the fields, e.g.
               // subtitle: terminals[i].district,
-              // address: terminals[i].address,
               // hours: terminals[i].hours,
               onDetails: () => _toast('TODO: show terminal details'),
             ),
@@ -449,7 +489,7 @@ class _TerminalCardState extends State<_TerminalCard> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (widget.address != null)
+                  if (widget.address != null && widget.address!.isNotEmpty)
                     _infoRow(Icons.location_on_outlined, widget.address!),
                   if (widget.hours != null)
                     _infoRow(Icons.access_time, widget.hours!),
@@ -459,7 +499,10 @@ class _TerminalCardState extends State<_TerminalCard> {
                       widget.services.join('  ·  '),
                     ),
                   const SizedBox(height: 4),
-                  const _TerminalMapPlaceholder(),
+                  RouteMiniMap.pin(
+                    lat: widget.terminal.lat,
+                    lng: widget.terminal.lng,
+                  ),
                   const SizedBox(height: 12),
                   SizedBox(
                     width: double.infinity,
@@ -482,23 +525,6 @@ class _TerminalCardState extends State<_TerminalCard> {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-// Blank container where the terminal map will go later.
-class _TerminalMapPlaceholder extends StatelessWidget {
-  const _TerminalMapPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 112,
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: const Color(0xFFE3ECE5),
-        borderRadius: BorderRadius.circular(10),
       ),
     );
   }
