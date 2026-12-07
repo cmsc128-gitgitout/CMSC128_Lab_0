@@ -9,6 +9,7 @@ import '../widgets/route_card.dart';
 import '../models/transit_route.dart';
 import '../widgets/route_mini_map.dart';
 import 'route_results_screen.dart';
+import 'terminal_map_screen.dart';
 
 // Network tab: routes and terminals.
 class NetworkScreen extends StatefulWidget {
@@ -491,9 +492,18 @@ class _TerminalCardState extends State<_TerminalCard> {
                   if (widget.hours != null && widget.hours!.isNotEmpty)
                     _infoRow('Schedule:', widget.hours!),
                   const SizedBox(height: 4),
-                  RouteMiniMap.pin(
-                    lat: widget.terminal.lat,
-                    lng: widget.terminal.lng,
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            TerminalMapScreen(terminal: widget.terminal),
+                      ),
+                    ),
+                    child: RouteMiniMap.pin(
+                      lat: widget.terminal.lat,
+                      lng: widget.terminal.lng,
+                    ),
                   ),
                 ],
               ),
