@@ -132,6 +132,16 @@ class IloiloMapState extends State<IloiloMap> {
     return true;
   }
 
+  // Zooms to a path, e.g. the current leg while navigating.
+  Future<void> fitToCoordinates(
+    List<List<double>> coords, {
+    EdgeInsets? padding,
+  }) async {
+    if (!_mapReady || coords.isEmpty || !mounted) return;
+    await _fitTo(coords, MediaQuery.of(context).size,
+        padding: padding, maxZoom: 18);
+  }
+
   // Eases the camera to the user. Pass zoom only the first time, so later calls don't fight the user's zoom.
   Future<void> followUser(double lat, double lng, {double? zoom}) async {
     final map = _map;
@@ -442,7 +452,12 @@ class IloiloMapState extends State<IloiloMap> {
     }
   }
 
-  Future<void> _fitTo(List<List<double>> coords, ui.Size screen) async {
+  Future<void> _fitTo(
+    List<List<double>> coords,
+    ui.Size screen, {
+    EdgeInsets? padding, // overrides cameraPadding
+    double maxZoom = 17,
+  }) async {
     final map = _map;
     if (map == null || coords.isEmpty) return;
 
@@ -455,7 +470,7 @@ class IloiloMapState extends State<IloiloMap> {
       maxLat = max(maxLat, c[1]);
     }
 
-    final pad = widget.cameraPadding;
+    final pad = padding ?? widget.cameraPadding;
     final w = max(1.0, screen.width - pad.left - pad.right);
     final h = max(1.0, screen.height - pad.top - pad.bottom);
 
@@ -467,7 +482,7 @@ class IloiloMapState extends State<IloiloMap> {
     // Web-mercator: the world is 512 px wide at zoom 0.
     final zLng = log(w * 360 / (512 * lngSpan)) / ln2;
     final zLat = log(h * 360 * cos(latMid * pi / 180) / (512 * latSpan)) / ln2;
-    final zoom = (min(zLng, zLat) - 0.2).clamp(11.0, 17.0);
+    final zoom = (min(zLng, zLat) - 0.2).clamp(11.0, maxZoom);
 
     await map.flyTo(
       CameraOptions(

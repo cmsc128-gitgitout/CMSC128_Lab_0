@@ -59,6 +59,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
 
   final _mapKey = GlobalKey<IloiloMapState>();
   late final NavigationProvider _nav;
+  int _focusedLeg = -1; // last leg the camera zoomed to
   bool _following = true;
 
   @override
@@ -69,8 +70,6 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
 
     _nav = context.read<NavigationProvider>();
     _nav.addListener(_onNavUpdate);
-    // dispose():
-    _nav.removeListener(_onNavUpdate);
 
     final preset = widget.initialOption;
     if (preset != null) {
@@ -81,6 +80,12 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
       _compute();
     }
   }  
+
+  @override
+  void dispose() {
+    _nav.removeListener(_onNavUpdate);
+    super.dispose();
+  }
 
   // Finds the trips for the current start/destination. Call inside setState when the screen is already showing.
   void _compute() {
@@ -196,13 +201,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
     );
     
     if (!mounted) return;
-    if (outcome == LocationAccessOutcome.granted) {
-      final p = context.read<NavigationProvider>();
-      if (p.userLatitude != null) {
-        _mapKey.currentState?.followUser(p.userLatitude!, p.userLongitude!, zoom: 17);
-      }
-      return;
-    }
+    if (outcome == LocationAccessOutcome.granted) return;
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -213,9 +212,38 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
 
   // Runs on every GPS update. Keeps the camera on the user while following.
   void _onNavUpdate() {
+    if (!_nav.isNavigating) {
+      _focusedLeg = -1;
+      return;
+    }
+
+    // Leg changed (or first update): zoom to the leg.
+    if (_focusedLeg != _nav.currentLegIndex) {
+      _focusedLeg = _nav.currentLegIndex;
+      _focusCurrentLeg();
+      return;
+    }
+
+    // Same leg: just follow the user.
     final lat = _nav.userLatitude, lng = _nav.userLongitude;
-    if (!_nav.isNavigating || !_following || lat == null || lng == null) return;
+    if (!_following || lat == null || lng == null) return;
     _mapKey.currentState?.followUser(lat, lng);
+  }
+
+  void _focusCurrentLeg() {
+    final trip = _nav.activeTrip;
+    if (trip == null || !mounted) return;
+    final leg = trip.legs[_nav.currentLegIndex];
+    final media = MediaQuery.of(context);
+    _mapKey.currentState?.fitToCoordinates(
+      leg.path,
+      padding: EdgeInsets.fromLTRB(
+        40,
+        media.padding.top + 90, // navigation banner
+        40,
+        liveNavigationSheetMinHeight + media.padding.bottom + 24, // collapsed sheet
+      ),
+    );
   }
 
   void _recenter() {
