@@ -35,7 +35,7 @@ class TripCompletionSheet extends StatelessWidget {
               label,
               style: const TextStyle(
                 color: Color(0xFF667085),
-                fontSize: 9,
+                fontSize: 11,
                 height: 1.1,
               ),
             ),
@@ -44,7 +44,7 @@ class TripCompletionSheet extends StatelessWidget {
               value,
               style: const TextStyle(
                 color: Color(0xFF101828),
-                fontSize: 10,
+                fontSize: 12,
                 fontWeight: FontWeight.w700,
                 height: 1.1,
               ),
