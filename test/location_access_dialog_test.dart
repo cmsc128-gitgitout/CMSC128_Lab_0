@@ -6,6 +6,7 @@ void main() {
   Future<void> pumpDialog(
     WidgetTester tester, {
     required Future<void> Function() onAllow,
+    bool isLocationServicesOff = false,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -14,7 +15,10 @@ void main() {
             builder: (context) => TextButton(
               onPressed: () => showDialog<void>(
                 context: context,
-                builder: (_) => LocationAccessDialog(onAllow: onAllow),
+                builder: (_) => LocationAccessDialog(
+                  onAllow: onAllow,
+                  isLocationServicesOff: isLocationServicesOff,
+                ),
               ),
               child: const Text('Open dialog'),
             ),
@@ -67,5 +71,30 @@ void main() {
 
     expect(permissionRequested, isFalse);
     expect(find.byType(LocationAccessDialog), findsNothing);
+  });
+
+  testWidgets('shows location services off copy and settings action', (
+    WidgetTester tester,
+  ) async {
+    await pumpDialog(tester, onAllow: () async {}, isLocationServicesOff: true);
+
+    expect(find.text('Location is turned off'), findsOneWidget);
+    expect(
+      find.text(
+        'Turn on location access for Tara Larga in Settings to use your current location.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Open settings'), findsOneWidget);
+    expect(find.text('Not now'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image ==
+                const AssetImage('assets/images/mascot_location_off.png'),
+      ),
+      findsOneWidget,
+    );
   });
 }

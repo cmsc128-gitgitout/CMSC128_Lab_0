@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 
 class LocationAccessDialog extends StatelessWidget {
-  const LocationAccessDialog({super.key, required this.onAllow});
+  const LocationAccessDialog({
+    super.key,
+    required this.onAllow,
+    this.isLocationServicesOff = false,
+  });
 
   final Future<void> Function() onAllow;
+  final bool isLocationServicesOff;
 
   static const _blue = Color(0xFF2184BA);
   static const _ink = Color(0xFF20323F);
@@ -24,7 +29,9 @@ class LocationAccessDialog extends StatelessWidget {
             children: [
               ClipOval(
                 child: Image.asset(
-                  'assets/images/mascot_gps_on.png',
+                  isLocationServicesOff
+                      ? 'assets/images/mascot_location_off.png'
+                      : 'assets/images/mascot_gps_on.png',
                   width: 80,
                   height: 80,
                   fit: BoxFit.cover,
@@ -42,10 +49,12 @@ class LocationAccessDialog extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
-                "Allow Tara Larga to access this device's location?",
+              Text(
+                isLocationServicesOff
+                    ? 'Location is turned off'
+                    : "Allow Tara Larga to access this device's location?",
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   color: _ink,
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
@@ -53,10 +62,16 @@ class LocationAccessDialog extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              const Text(
-                'Use your location as your starting point for accurate directions.',
+              Text(
+                isLocationServicesOff
+                    ? 'Turn on location access for Tara Larga in Settings to use your current location.'
+                    : 'Use your location as your starting point for accurate directions.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: _muted, fontSize: 13, height: 1.4),
+                style: const TextStyle(
+                  color: _muted,
+                  fontSize: 13,
+                  height: 1.4,
+                ),
               ),
               const SizedBox(height: 22),
               SizedBox(
@@ -74,9 +89,11 @@ class LocationAccessDialog extends StatelessWidget {
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  child: const Text(
-                    'Allow location access',
-                    style: TextStyle(fontWeight: FontWeight.w600),
+                  child: Text(
+                    isLocationServicesOff
+                        ? 'Open settings'
+                        : 'Allow location access',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
               ),
