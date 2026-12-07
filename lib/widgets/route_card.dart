@@ -50,6 +50,7 @@ class RouteCard extends StatefulWidget {
 
 class _RouteCardState extends State<RouteCard> {
   late bool _expanded = widget.initiallyExpanded;
+  bool _showAllStops = false;
 
   List<List<double>> get _routeCoordinates =>
       widget.routePath.where((point) => point.length >= 2).toList();
@@ -93,39 +94,65 @@ class _RouteCardState extends State<RouteCard> {
     );
   }
 
-  Widget _buildDetails() {
-    final shown = widget.dropOffs.take(2).toList();
-    final extra = widget.dropOffs.length - shown.length;
+Widget _buildDetails() {
+  const previewCount = 2;
+  final all = widget.dropOffs;
+  final shown = _showAllStops ? all : all.take(previewCount).toList();
+  final extra = all.length - previewCount;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'COMMON STOPS',
-            style: TextStyle(
-              color: Color(0xFF667085),
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.4,
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'COMMON STOPS',
+          style: TextStyle(
+            color: Color(0xFF667085),
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.4,
+          ),
+        ),
+        const SizedBox(height: 6),
+        for (final name in shown)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(name, style: const TextStyle(fontSize: 13)),
+          ),
+        if (extra > 0)
+          InkWell(
+            borderRadius: BorderRadius.circular(6),
+            onTap: () => setState(() => _showAllStops = !_showAllStops),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _showAllStops ? 'Show less' : '+ $extra more',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFF1261A6),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(
+                    _showAllStops
+                        ? Icons.keyboard_arrow_up
+                        : Icons.keyboard_arrow_down,
+                    size: 16,
+                    color: const Color(0xFF1261A6),
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: 6),
-          for (final name in shown)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text(name, style: const TextStyle(fontSize: 13)),
-            ),
-          if (extra > 0)
-            Text(
-              '+ $extra more',
-              style: const TextStyle(fontSize: 11, color: Colors.black54),
-            ),
-        ],
-      ),
-    );
-  }
+      ],
+    ),
+  );
+}
 
   @override
   Widget build(BuildContext context) {
@@ -143,7 +170,10 @@ class _RouteCardState extends State<RouteCard> {
         children: [
           InkWell(
             borderRadius: BorderRadius.circular(14),
-            onTap: () => setState(() => _expanded = !_expanded),
+            onTap: () => setState(() {
+              _expanded = !_expanded;
+              if (!_expanded) _showAllStops = false;
+            }),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
               child: Row(
