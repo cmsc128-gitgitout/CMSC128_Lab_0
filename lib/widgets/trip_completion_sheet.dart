@@ -82,7 +82,7 @@ class TripCompletionSheet extends StatelessWidget {
             const SizedBox(height: 2),
             const Text(
               'Saved to your trip history',
-              style: TextStyle(color: Color(0xFF667085), fontSize: 10),
+              style: TextStyle(color: Color(0xFF667085), fontSize: 12),
             ),
             const SizedBox(height: 14),
             Padding(
