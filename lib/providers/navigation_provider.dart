@@ -27,6 +27,9 @@ class NavigationProvider extends ChangeNotifier {
   RemainingProgress? _remainingProgress;
   NextStopInfo? _nextStop; 
 
+  DateTime? _tripStartedAt;   
+  DateTime? _tripEndedAt; 
+
   double? _userLatitude; 
   double? _userLongitude;
 
@@ -43,7 +46,15 @@ class NavigationProvider extends ChangeNotifier {
   double? get userLatitude => _userLatitude;    
   double? get userLongitude => _userLongitude;  
 
-  //walk or jeepney leg the user is currently on
+  // Minutes from start to arrival (or to now, if still going). At least 1.
+  int get elapsedMinutes {
+    final start = _tripStartedAt;
+    if (start == null) return 0;
+    final m = (_tripEndedAt ?? DateTime.now()).difference(start).inMinutes;
+    return m < 1 ? 1 : m;
+  }
+
+  // walk or jeepney leg the user is currently on
   TripLeg? get currentLeg {
     final TripOption? trip = _activeTrip;
     if (trip == null) return null;
@@ -64,6 +75,8 @@ class NavigationProvider extends ChangeNotifier {
     _userLatitude = null;
     _userLongitude = null;
     _gpsErrorMessage = null;
+    _tripStartedAt = DateTime.now();
+    _tripEndedAt = null;
     notifyListeners();
 
     final LocationAccessOutcome permissionResult =
@@ -91,6 +104,8 @@ class NavigationProvider extends ChangeNotifier {
     _currentLegIndex = 0;
     _userLatitude = null;
     _userLongitude = null;
+    _tripStartedAt = null;
+    _tripEndedAt = null;
     notifyListeners();
   }
 
@@ -166,6 +181,7 @@ class NavigationProvider extends ChangeNotifier {
     if (progressResult.remainingMeters <= arrivalThresholdMeters) {
       final bool isOnFinalLeg = _currentLegIndex >= trip.legs.length - 1;
       if (isOnFinalLeg) {
+        _tripEndedAt = DateTime.now();
         _isTripFinished = true;
         _isNavigating = false;
         _trackingService.stopTracking(); // turn off gps stream once arrived

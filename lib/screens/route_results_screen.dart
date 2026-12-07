@@ -88,6 +88,24 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
     super.dispose();
   }
 
+  _TripSummary? _summary;
+
+  void _finishTrip() {
+    final option = _nav.activeTrip;
+    if (option == null) return;
+    final summary = _TripSummary(
+      destinationName: _destination.name,
+      durationMinutes: _nav.elapsedMinutes,
+      distanceKm: option.distanceKm,
+      fare: _discounted ? option.discountedFare : option.fare,
+    );
+    _nav.stopNavigation(); // clears activeTrip, so capture first
+    setState(() => _summary = summary);
+  }
+
+  void _backToHome() =>
+      Navigator.of(context).popUntil((route) => route.isFirst);
+
   // Finds the trips for the current start/destination. Call inside setState when the screen is already showing.
   void _compute() {
     final transit = context.read<TransitProvider>();
@@ -332,8 +350,12 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                 ),
               ),
             ),
-
-            if (selectedOption == null)
+            if (_summary case final s?)
+              Positioned(
+                top: 0, left: 0, right: 0,
+                child: TripArrivalBanner(destination: s.destinationName),
+              )
+            else if (selectedOption == null)
               Positioned(
                 top: 0,
                 left: 0,
@@ -373,7 +395,20 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                 ),
               ),
 
-            if (_options.isEmpty)
+            if (_summary case final s?)
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: SizedBox(
+                  height: 360 + MediaQuery.paddingOf(context).bottom,
+                  child: TripCompletionSheet(
+                    durationMinutes: s.durationMinutes,
+                    distanceKm: s.distanceKm,
+                    fare: s.fare,
+                    onBackToHome: _backToHome,
+                  ),
+                ),
+              )
+            else if (_options.isEmpty)
               Align(
                 alignment: Alignment.bottomCenter,
                 child: _NoRouteCard(
@@ -387,7 +422,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                   data: navigationData,
                   isTripFinished: nav.isTripFinished,
                   onCancel: _endNavigation,
-                  onFinish: _endNavigation,
+                  onFinish: _finishTrip,
                   onNextStep: kDebugMode
                       ? context.read<NavigationProvider>().debugSkipLeg
                       : null,
@@ -599,4 +634,17 @@ class _NoRouteCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _TripSummary {
+  const _TripSummary({
+    required this.destinationName,
+    required this.durationMinutes,
+    required this.distanceKm,
+    required this.fare,
+  });
+  final String destinationName;
+  final int durationMinutes;
+  final double distanceKm;
+  final double fare;
 }
