@@ -409,7 +409,11 @@ class _TripHistoryCard extends StatelessWidget {
       name,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: const TextStyle(fontSize: 13, height: 1.3),
+      style: const TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w500,
+        height: 1.3,
+      ),
     );
   }
 

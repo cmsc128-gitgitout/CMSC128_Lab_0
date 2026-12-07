@@ -63,6 +63,11 @@ void main() {
     expect(find.text('Central Philippine University'), findsOneWidget);
     expect(find.text('SM City Iloilo'), findsOneWidget);
     expect(find.text('Jeepney · 18 min · ₱19'), findsOneWidget);
+    final originLabel = tester.widget<Text>(
+      find.text('Central Philippine University'),
+    );
+    expect(originLabel.style?.fontSize, 16);
+    expect(originLabel.style?.fontWeight, FontWeight.w500);
     expect(
       find.byWidgetPredicate(
         (widget) =>
