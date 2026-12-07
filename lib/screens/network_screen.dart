@@ -298,9 +298,9 @@ class _NetworkScreenState extends State<NetworkScreen> {
               terminal: terminals[i],
               services: provider.modeNamesServing(terminals[i].id),
               initiallyExpanded: i == 0,
+              address: terminals[i].address,
               // Hook these up once BoardingPoint has the fields, e.g.
               // subtitle: terminals[i].district,
-              // address: terminals[i].address,
               // hours: terminals[i].hours,
               onDetails: () => _toast('TODO: show terminal details'),
             ),
@@ -450,7 +450,7 @@ class _TerminalCardState extends State<_TerminalCard> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (widget.address != null)
+                  if (widget.address != null && widget.address!.isNotEmpty)
                     _infoRow(Icons.location_on_outlined, widget.address!),
                   if (widget.hours != null)
                     _infoRow(Icons.access_time, widget.hours!),
