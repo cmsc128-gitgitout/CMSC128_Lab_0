@@ -6,8 +6,7 @@ import 'navigation_instruction_list.dart';
 import 'navigation_leg_progress.dart';
 import 'next_step_card.dart';
 import 'trip_bottom_sheet.dart';
-
-const _navigationBlue = Color(0xFF1261A6);
+import 'trip_primary_button.dart';
 
 class LiveNavigationSheet extends StatelessWidget {
   const LiveNavigationSheet({
@@ -91,24 +90,7 @@ class LiveNavigationSheet extends StatelessWidget {
           if (data.isFinalStep)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-              child: SizedBox(
-                width: double.infinity,
-                height: 40,
-                child: FilledButton(
-                  onPressed: onFinish,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _navigationBlue,
-                    padding: EdgeInsets.zero,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                  ),
-                  child: const Text(
-                    'Finish',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ),
+              child: TripPrimaryButton(label: 'Finish', onPressed: onFinish),
             )
           else if (nextStepTitle != null &&
               nextStepDetail != null &&
