@@ -11,6 +11,7 @@ class PinSheet extends StatelessWidget {
     required this.confirmLabel,
     required this.onConfirm,
     this.loading = false,
+    this.enabled = true,
     this.name,
     this.address,
   });
@@ -19,6 +20,7 @@ class PinSheet extends StatelessWidget {
   final String confirmLabel;    // e.g. "Confirm destination"
   final VoidCallback onConfirm;
   final bool loading;           // confirm is resolving the place name
+  final bool enabled;           // false: confirm is greyed out (e.g. map failed)
   final String? name;           // null until the pinned place is known
   final String? address;
 
@@ -71,16 +73,22 @@ class PinSheet extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               FilledButton(
-                onPressed: loading ? null : onConfirm,
+                onPressed: (loading || !enabled) ? null : onConfirm,
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(52),
                   shape: const StadiumBorder(),
+                  // Faded blue like the wireframe, instead of the default grey.
+                  disabledBackgroundColor: AppTheme.primary.withValues(alpha: 0.4),
+                  disabledForegroundColor: Colors.white,
                 ),
                 child: loading
                     ? const SizedBox(
                         height: 20,
                         width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       )
                     : Text(
                         confirmLabel,

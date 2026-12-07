@@ -7,6 +7,9 @@ import '../utils/transport_labels.dart';
 import '../utils/trip_colors.dart';
 import '../widgets/route_card.dart';
 import '../models/transit_route.dart';
+import '../widgets/route_mini_map.dart';
+import 'route_results_screen.dart';
+import 'terminal_map_screen.dart';
 
 // Network tab: routes and terminals.
 class NetworkScreen extends StatefulWidget {
@@ -23,6 +26,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
   int _filter = 0;
   final _searchController = TextEditingController();
   String _searchQuery = '';
+  final Set<String> _returning = {}; // route numbers showing their returning direction
 
   @override
   void dispose() {
@@ -34,6 +38,28 @@ class _NetworkScreenState extends State<NetworkScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _openRouteDetails(
+    TransitProvider provider,
+    TransitRoute r,
+    String colorHex,
+  ) {
+    final option = provider.tripForRoute(r);
+    if (option == null) {
+      _toast('This route has no usable stops yet.');
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => RouteResultsScreen(
+          origin: option.legs.first.from,
+          destination: option.legs.last.to,
+          initialOption: option,
+          colorHex: colorHex,
+        ),
+      ),
+    );
   }
 
   @override
@@ -62,7 +88,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
           ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -248,7 +274,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
 
   Widget _buildRoutes(TransitProvider provider) {
     final query = _searchQuery.trim();
-    final routes = provider.routes.where((route) {
+    final routes = provider.primaryRoutes.where((route) {
       final modeName = provider.modeName(route.transportModeId);
       if (!_matchesSelectedMode(modeName)) return false;
       return _matchesQuery([
@@ -284,10 +310,15 @@ class _NetworkScreenState extends State<NetworkScreen> {
 
   Widget _routeCard(
     TransitProvider provider,
-    TransitRoute r, {
+    TransitRoute primary, {
     required String colorHex,
     required bool initiallyExpanded,
   }) {
+    // Which route to show: the going one, or its returning pair.
+    final opposite = provider.oppositeOf(primary);
+    final isReturning = opposite != null && _returning.contains(primary.routeNo);
+    final r = isReturning ? opposite! : primary;
+
     // Use the full route geometry, falling back to known stops in order.
     final first = r.stopIds.length >= 2
         ? provider.stopById(r.stopIds.first)
@@ -301,18 +332,19 @@ class _NetworkScreenState extends State<NetworkScreen> {
       if (stop != null) stopPath.add([stop.lng, stop.lat]);
     }
     final routePath = r.path.length >= 2 ? r.path : stopPath;
+    final regular = r.minFare > 0 ? r.minFare : null;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: RouteCard(
-        key: ValueKey(r.id), // keeps expand/collapse state on the right card
+        key: ValueKey(primary.routeNo), // same card for both directions
         initiallyExpanded: initiallyExpanded,
+        routeNo: r.routeNo,
         badge: transportBadge(provider.modeName(r.transportModeId)),
         title: r.name,
-        via: '', // no "via" field in the data yet -> e.g. 'CPU Jeep'
-        travelTime: '', // no travel time in the data yet -> e.g. '~35 min'
-        // Fares stay null (shows "TBD") until fare_rules arrive (sprint 2):
-        // discountedFare: ..., regularFare: ...,
+        via: '',
+        travelTime: '',
+        regularFare: regular,
         dropOffs: r.stopIds.skip(1).map<String>(provider.stopName).toList(),
         routePath: routePath,
         routeColor: colorHex,
@@ -320,7 +352,16 @@ class _NetworkScreenState extends State<NetworkScreen> {
         startLng: first?.lng,
         endLat: last?.lat,
         endLng: last?.lng,
-        onViewMap: () => _toast('TODO: show route on map'),
+        isReturning: isReturning,
+        hasReturning: opposite != null,
+        onDirectionChanged: (returning) => setState(() {
+          if (returning) {
+            _returning.add(primary.routeNo);
+          } else {
+            _returning.remove(primary.routeNo);
+          }
+        }),
+        onMapTap: () => _openRouteDetails(provider, r, colorHex),
       ),
     );
   }
@@ -353,11 +394,8 @@ class _NetworkScreenState extends State<NetworkScreen> {
               terminal: terminals[i],
               services: provider.modeNamesServing(terminals[i].id),
               initiallyExpanded: i == 0,
-              // Hook these up once BoardingPoint has the fields, e.g.
-              // subtitle: terminals[i].district,
-              // address: terminals[i].address,
-              // hours: terminals[i].hours,
-              onDetails: () => _toast('TODO: show terminal details'),
+              address: terminals[i].address,
+              hours: terminals[i].schedule,
             ),
           ),
       ],
@@ -405,7 +443,6 @@ class _TerminalCard extends StatefulWidget {
     required this.terminal,
     required this.services,
     required this.initiallyExpanded,
-    required this.onDetails,
     this.subtitle,
     this.address,
     this.hours,
@@ -414,7 +451,6 @@ class _TerminalCard extends StatefulWidget {
   final BoardingPoint terminal;
   final List<String> services;
   final bool initiallyExpanded;
-  final VoidCallback onDetails;
   final String? subtitle; // e.g. "Villa Arevalo District"
   final String? address; // e.g. "Mohon Terminal, Arevalo, Iloilo City"
   final String? hours; // e.g. "8:00 AM – 11:00 PM · Mon–Fri"
@@ -434,16 +470,20 @@ class _TerminalCardState extends State<_TerminalCard> {
     return widget.services.isEmpty ? 'Terminal' : widget.services.join(' / ');
   }
 
-  Widget _infoRow(IconData icon, String text) {
+  Widget _infoRow(String label, String value) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 18, color: const Color(0xFF1261A6)),
-          const SizedBox(width: 8),
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 12.5))),
-        ],
+      child: Text.rich(
+        TextSpan(
+          style: const TextStyle(fontSize: 12.5, color: Colors.black87),
+          children: [
+            TextSpan(
+              text: '$label ',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            TextSpan(text: value),
+          ],
+        ),
       ),
     );
   }
@@ -522,32 +562,22 @@ class _TerminalCardState extends State<_TerminalCard> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (widget.address != null)
-                    _infoRow(Icons.location_on_outlined, widget.address!),
-                  if (widget.hours != null)
-                    _infoRow(Icons.access_time, widget.hours!),
-                  if (widget.services.isNotEmpty)
-                    _infoRow(
-                      Icons.directions_bus_outlined,
-                      widget.services.join('  ·  '),
-                    ),
+                  if (widget.address != null && widget.address!.isNotEmpty)
+                    _infoRow('Location:', widget.address!),
+                  if (widget.hours != null && widget.hours!.isNotEmpty)
+                    _infoRow('Schedule:', widget.hours!),
                   const SizedBox(height: 4),
-                  const _TerminalMapPlaceholder(),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 40,
-                    child: OutlinedButton(
-                      onPressed: widget.onDetails,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF1261A6),
-                        side: const BorderSide(color: Color(0xFF75A9D7)),
-                        shape: const StadiumBorder(),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            TerminalMapScreen(terminal: widget.terminal),
                       ),
-                      child: const Text(
-                        'View terminal details',
-                        style: TextStyle(fontSize: 13),
-                      ),
+                    ),
+                    child: RouteMiniMap.pin(
+                      lat: widget.terminal.lat,
+                      lng: widget.terminal.lng,
                     ),
                   ),
                 ],
@@ -555,23 +585,6 @@ class _TerminalCardState extends State<_TerminalCard> {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-// Blank container where the terminal map will go later.
-class _TerminalMapPlaceholder extends StatelessWidget {
-  const _TerminalMapPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 112,
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: const Color(0xFFE3ECE5),
-        borderRadius: BorderRadius.circular(10),
       ),
     );
   }

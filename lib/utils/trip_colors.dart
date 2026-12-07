@@ -19,3 +19,6 @@ Color tripColor(int index) =>
 
 // R01, R02, ... display-only, same index as tripColor(index)
 String tripLabel(int index) => 'R${(index + 1).toString().padLeft(2, '0')}';
+
+Color colorFromHex(String hex) =>
+    Color(int.parse('FF${hex.substring(1)}', radix: 16));
