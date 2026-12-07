@@ -68,7 +68,7 @@ class _RouteCardState extends State<RouteCard> {
       ].join(' · ');
 
   String get _fareText {
-    final fare = widget.discountedFare;
+    final fare = widget.regularFare;
     if (fare == null) return 'TBD';
     return '₱${fare.toStringAsFixed(fare % 1 == 0 ? 0 : 2)}';
   }
@@ -217,7 +217,7 @@ class _RouteCardState extends State<RouteCard> {
                         ),
                       ),
                       const Text(
-                        'Student',
+                        'Regular',
                         style: TextStyle(
                           fontSize: 10,
                           color: Color(0xFF667085),
