@@ -58,28 +58,25 @@ class _TransitInstructionRow extends StatelessWidget {
                 if (!instruction.isSectionHeading)
                   Container(
                     width: instruction.isHighlighted || instruction.isArrival
-                        ? 9
-                        : instruction.isHollow
-                        ? 8
-                        : 6,
+                        ? 11
+                        : 8,
                     height: instruction.isHighlighted || instruction.isArrival
-                        ? 9
-                        : instruction.isHollow
-                        ? 8
-                        : 6,
+                        ? 11
+                        : 8,
                     decoration: BoxDecoration(
-                      color: instruction.isHighlighted
+                      color: instruction.isCurrent
                           ? const Color(0xFF1F52E0)
-                          : instruction.isArrival || instruction.isHollow
-                          ? Colors.white
-                          : _navigationBlue,
+                          : Colors.white,
                       shape: BoxShape.circle,
-                      border: instruction.isArrival || instruction.isHollow
-                          ? Border.all(
+                      border: instruction.isCurrent
+                          ? null
+                          : Border.all(
                               color: const Color(0xFF1F52E0),
-                              width: instruction.isHollow ? 1.5 : 2,
-                            )
-                          : null,
+                              width: instruction.isHighlighted ||
+                                      instruction.isArrival
+                                  ? 2
+                                  : 1.5,
+                            ),
                     ),
                   ),
               ],
@@ -99,10 +96,10 @@ class _TransitInstructionRow extends StatelessWidget {
                     ),
                   )
                 : Container(
-                    padding: instruction.isHighlighted
+                    padding: instruction.isCurrent
                         ? const EdgeInsets.symmetric(horizontal: 8, vertical: 5)
                         : EdgeInsets.zero,
-                    decoration: instruction.isHighlighted
+                    decoration: instruction.isCurrent
                         ? BoxDecoration(
                             color: const Color(0xFFE4F1FF),
                             borderRadius: BorderRadius.circular(6),
@@ -121,11 +118,16 @@ class _TransitInstructionRow extends StatelessWidget {
                                 ? const Color(0xFF1F52E0)
                                 : instruction.isArrival
                                 ? color
+                                : instruction.isCurrent
+                                ? const Color(0xFF101828)
+                                : instruction.isPassed
+                                ? const Color(0xFF98A2B3)
                                 : const Color(0xFF475467),
                             fontSize: 11,
                             fontWeight:
                                 instruction.isHighlighted ||
-                                    instruction.isArrival
+                                    instruction.isArrival ||
+                                    instruction.isCurrent
                                 ? FontWeight.w700
                                 : FontWeight.w500,
                           ),

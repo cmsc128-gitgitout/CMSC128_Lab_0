@@ -107,44 +107,61 @@ List<NavigationInstruction> _walkInstructions(
   ),
 ];
 
-// GET ON, the next few stops (passed ones drop off the list), then GET OFF.
+// GET ON, the next few stops (passed ones are marked), then GET OFF.
 List<NavigationInstruction> _rideInstructions(
   TripLeg leg,
   NextStopInfo? nextStop,
 ) {
-  final stops = leg.stops;
-  final upcomingIndex =
-      nextStop == null ? 0 : stops.length - nextStop.remainingStopsCount;
+  final stops = leg.stops;  // includes the boarding and drop-off stops
 
-  final upcoming = [
+  // Index (in `stops`) of the next stop. Anything before it is passed.
+  final upcomingIndex = nextStop == null 
+      ? 0 
+      : (stops.length - nextStop.remainingStopsCount)
+            .clamp(0, stops.length)
+            .toInt();
+  
+  final atBoarding = nextStop == null || upcomingIndex == 0;
+  final atDropOff = nextStop != null && upcomingIndex >= stops.length - 1;
+  
+  final between = [
     for (var i = 0; i < stops.length; i++)
-      if (i >= upcomingIndex &&
-          stops[i].id != leg.from.id &&
-          stops[i].id != leg.to.id)
-        stops[i],
-  ].take(4).toList();
+      if (stops[i].id != leg.from.id && stops[i].id != leg.to.id)
+        (
+          stop: stops[i],
+          passed: i < upcomingIndex,
+          current: i == upcomingIndex,
+        ),
+  ];
 
   return [
-    if (upcomingIndex <= 1) // hide once we've left the boarding stop
-      NavigationInstruction(
-        icon: Icons.radio_button_checked,
-        label: 'GET ON · ${leg.from.name}',
-        detail: leg.routeName,
-        isHighlighted: true,
-      ),
-    if (upcoming.isNotEmpty)
+    NavigationInstruction(
+      icon: Icons.radio_button_checked,
+      label: 'GET ON · ${leg.from.name}',
+      detail: leg.routeName,
+      isHighlighted: true,
+      isCurrent: atBoarding,
+    ),
+    if (between.isNotEmpty)
       const NavigationInstruction(
         icon: Icons.circle,
-        label: 'Stops along the route',
+        label: 'Landmarks along the route',
         isSectionHeading: true,
       ),
-    for (final stop in upcoming)
-      NavigationInstruction(icon: Icons.circle, label: stop.name, isHollow: true),
+    for (final s in between)
+      NavigationInstruction(
+        icon: Icons.circle,
+        label: 'You’ll see ${s.stop.name}',
+        isHollow: true,
+        isPassed: s.passed,
+        isCurrent: s.current,
+      ),
     NavigationInstruction(
       icon: Icons.radio_button_checked,
       label: 'GET OFF · ${leg.to.name}',
       detail: 'Confirm the alighting point with the driver.',
       isArrival: true,
+      isCurrent: atDropOff,
     ),
   ];
 }
