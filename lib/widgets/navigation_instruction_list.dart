@@ -57,7 +57,9 @@ class _TransitInstructionRow extends StatelessWidget {
               children: [
                 Container(width: 2, color: const Color(0xFF1F52E0)),
                 if (!instruction.isSectionHeading)
-                  Container(
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeOut,
                     width: instruction.isHighlighted || instruction.isArrival
                         ? 11
                         : 8,
@@ -96,16 +98,18 @@ class _TransitInstructionRow extends StatelessWidget {
                       ),
                     ),
                   )
-                : Container(
+                : AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeOut,
                     padding: instruction.isCurrent
                         ? const EdgeInsets.symmetric(horizontal: 8, vertical: 5)
                         : EdgeInsets.zero,
-                    decoration: instruction.isCurrent
-                        ? BoxDecoration(
-                            color: const Color(0xFFE4F1FF),
-                            borderRadius: BorderRadius.circular(6),
-                          )
-                        : null,
+                    decoration: BoxDecoration(
+                      color: instruction.isCurrent
+                            ? const Color(0xFFE4F1FF)
+                            : Colors.transparent,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
