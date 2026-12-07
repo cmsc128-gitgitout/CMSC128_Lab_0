@@ -5,10 +5,12 @@ class LocationAccessDialog extends StatelessWidget {
     super.key,
     required this.onAllow,
     this.isLocationServicesOff = false,
+    this.actionLabel,
   });
 
   final Future<void> Function() onAllow;
   final bool isLocationServicesOff;
+  final String? actionLabel;
 
   static const _blue = Color(0xFF2184BA);
   static const _ink = Color(0xFF20323F);
@@ -90,9 +92,10 @@ class LocationAccessDialog extends StatelessWidget {
                     ),
                   ),
                   child: Text(
-                    isLocationServicesOff
-                        ? 'Open settings'
-                        : 'Allow location access',
+                    actionLabel ??
+                        (isLocationServicesOff
+                            ? 'Open settings'
+                            : 'Allow location access'),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),

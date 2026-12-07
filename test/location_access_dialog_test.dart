@@ -7,6 +7,7 @@ void main() {
     WidgetTester tester, {
     required Future<void> Function() onAllow,
     bool isLocationServicesOff = false,
+    String? actionLabel,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -18,6 +19,7 @@ void main() {
                 builder: (_) => LocationAccessDialog(
                   onAllow: onAllow,
                   isLocationServicesOff: isLocationServicesOff,
+                  actionLabel: actionLabel,
                 ),
               ),
               child: const Text('Open dialog'),
@@ -96,5 +98,19 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('allows the services-off dialog action label to be overridden', (
+    WidgetTester tester,
+  ) async {
+    await pumpDialog(
+      tester,
+      onAllow: () async {},
+      isLocationServicesOff: true,
+      actionLabel: 'Allow location access',
+    );
+
+    expect(find.text('Allow location access'), findsOneWidget);
+    expect(find.text('Open settings'), findsNothing);
   });
 }
