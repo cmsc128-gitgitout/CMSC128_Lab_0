@@ -46,6 +46,23 @@ class NavigationProvider extends ChangeNotifier {
   double? get userLatitude => _userLatitude;    
   double? get userLongitude => _userLongitude;  
 
+  // Distance covered so far (whole trip if finished).
+  double get traveledKm {
+    final trip = _activeTrip;
+    if (trip == null) return 0;
+    if (_isTripFinished) return trip.distanceKm;
+
+    var km = 0.0;
+    for (var i = 0; i < _currentLegIndex; i++) {
+      km += trip.legs[i].distanceKm;
+    }
+    final leg = trip.legs[_currentLegIndex];
+    final leftKm =
+        (_remainingProgress?.remainingMeters ?? leg.distanceKm * 1000) / 1000;
+    km += (leg.distanceKm - leftKm).clamp(0.0, leg.distanceKm).toDouble();
+    return km;
+  }
+
   // Minutes from start to arrival (or to now, if still going). At least 1.
   int get elapsedMinutes {
     final start = _tripStartedAt;

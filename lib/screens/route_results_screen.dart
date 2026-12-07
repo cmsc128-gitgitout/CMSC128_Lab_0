@@ -12,6 +12,7 @@ import '../services/location_permission_service.dart';
 import '../utils/live_nav_data_builder.dart';
 
 import '../utils/app_theme.dart';
+import '../utils/route_finder.dart' show discountedFareFor;
 import '../widgets/iloilo_map.dart';
 import '../widgets/live_navigation_banner.dart';
 import '../widgets/live_navigation_data.dart';
@@ -90,17 +91,35 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
 
   _TripSummary? _summary;
 
-  void _finishTrip() {
+  void _finishTrip() => _endTrip(cancelled: false);
+  void _cancelTrip() => _endTrip(cancelled: true);
+
+  void _endTrip({required bool cancelled}) {
     final option = _nav.activeTrip;
     if (option == null) return;
+
     final summary = _TripSummary(
       destinationName: _destination.name,
       durationMinutes: _nav.elapsedMinutes,
-      distanceKm: option.distanceKm,
-      fare: _discounted ? option.discountedFare : option.fare,
+      distanceKm: cancelled ? _nav.traveledKm : option.distanceKm,
+      fare: cancelled
+          ? _fareSoFar(option, _nav.currentLegIndex)
+          : (_discounted ? option.discountedFare : option.fare),
+      cancelled: cancelled,
     );
     _nav.stopNavigation(); // clears activeTrip, so capture first
     setState(() => _summary = summary);
+  }
+
+  // Fare for the rides up to and including the current leg.
+  double _fareSoFar(TripOption trip, int legIndex) {
+    var total = 0.0;
+    for (var i = 0; i <= legIndex; i++) {
+      final leg = trip.legs[i];
+      if (leg.isWalk) continue;
+      total += _discounted ? discountedFareFor(leg.fare) : leg.fare;
+    }
+    return total;
   }
 
   void _backToHome() =>
@@ -352,8 +371,16 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
             ),
             if (_summary case final s?)
               Positioned(
-                top: 0, left: 0, right: 0,
-                child: TripArrivalBanner(destination: s.destinationName),
+                top: 0, 
+                left: 0, 
+                right: 0,
+                child: TripArrivalBanner(
+                  destination: s.destinationName,
+                  title: s.cancelled ? 'Trip ended early' : "You've arrived!",
+                  iconColor: s.cancelled
+                      ? const Color(0xFFFF9800)
+                      : const Color(0xFF1261A6),
+                ),
               )
             else if (selectedOption == null)
               Positioned(
@@ -404,6 +431,13 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                     durationMinutes: s.durationMinutes,
                     distanceKm: s.distanceKm,
                     fare: s.fare,
+                    title: s.cancelled ? 'Trip cancelled' : 'Trip complete',
+                    subtitle: s.cancelled
+                        ? 'You ended this trip before arriving'
+                        : 'Saved to your trip history',
+                    mascotAsset: s.cancelled
+                        ? 'assets/images/mascot_sad.png'
+                        : 'assets/images/mascot.png',
                     onBackToHome: _backToHome,
                   ),
                 ),
@@ -421,7 +455,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                 child: LiveNavigationSheet(
                   data: navigationData,
                   isTripFinished: nav.isTripFinished,
-                  onCancel: _endNavigation,
+                  onCancel: _cancelTrip,
                   onFinish: _finishTrip,
                   onNextStep: kDebugMode
                       ? context.read<NavigationProvider>().debugSkipLeg
@@ -642,9 +676,11 @@ class _TripSummary {
     required this.durationMinutes,
     required this.distanceKm,
     required this.fare,
+    required this.cancelled,
   });
   final String destinationName;
   final int durationMinutes;
   final double distanceKm;
   final double fare;
+  final bool cancelled;
 }
