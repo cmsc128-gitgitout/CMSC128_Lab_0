@@ -29,22 +29,14 @@ class LocationTimeoutDialog extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ClipOval(
-                child: Image.asset(
-                  'assets/images/mascot_sad.png', // placeholder name until the PNG exists
-                  width: 80,
-                  height: 80,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
-                    width: 80,
-                    height: 80,
-                    color: const Color(0xFFE7F3FA),
-                    child: const Icon(
-                      Icons.sentiment_dissatisfied_outlined,
-                      color: AppTheme.primary,
-                      size: 34,
-                    ),
-                  ),
+              Image.asset(
+                'assets/images/mascot_sad.png',
+                width: 120,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.sentiment_dissatisfied_outlined,
+                  color: AppTheme.primary,
+                  size: 48,
                 ),
               ),
               const SizedBox(height: 16),
@@ -59,7 +51,7 @@ class LocationTimeoutDialog extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               const Text(
-                'Move to an open area, or pick a start point on the map.',
+                'Move to an open area, or type a start point instead.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: _muted, fontSize: 13, height: 1.4),
               ),
@@ -85,7 +77,7 @@ class LocationTimeoutDialog extends StatelessWidget {
                   onChooseOnMap();
                 },
                 style: TextButton.styleFrom(foregroundColor: _muted),
-                child: const Text('Choose on map'),
+                child: const Text('Type a start'),
               ),
             ],
           ),
