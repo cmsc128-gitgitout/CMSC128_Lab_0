@@ -48,6 +48,10 @@ class IloiloMap extends StatefulWidget {
     this.cameraPadding = EdgeInsets.zero,
     this.zoom = 12,
     this.onMapCreated,
+    this.onMapLoaded,
+    this.onMapLoadError,
+    this.centerLat,
+    this.centerLng,
   });
 
   final List<TransitRoute> routes; // old behaviour (Network screen)
@@ -58,6 +62,10 @@ class IloiloMap extends StatefulWidget {
   final EdgeInsets cameraPadding; // keeps the fit clear of the header / sheet
   final double zoom;
   final void Function(MapboxMap map)? onMapCreated;
+  final VoidCallback? onMapLoaded;
+  final VoidCallback? onMapLoadError;
+  final double? centerLat; // optional starting camera
+  final double? centerLng;
 
   @override
   State<IloiloMap> createState() => IloiloMapState();
@@ -196,7 +204,7 @@ class IloiloMapState extends State<IloiloMap> {
         if (l.coordinates.length >= 2)
           {
             'type': 'Feature',
-            'properties': {'color': l.colorHex, 'offset': l.offset},
+            'properties': {'color': l.colorHex},
             'geometry': {'type': 'LineString', 'coordinates': l.coordinates},
           },
     ],
@@ -326,7 +334,6 @@ class IloiloMapState extends State<IloiloMap> {
             id: _linesLayer,
             sourceId: _linesSource,
             lineColorExpression: ['get', 'color'],
-            lineOffsetExpression: ['coalesce', ['get', 'offset'], 0],
             lineWidth: 4.0,
             lineCap: LineCap.ROUND,
             lineJoin: LineJoin.ROUND,
@@ -472,7 +479,12 @@ class IloiloMapState extends State<IloiloMap> {
     return MapWidget(
       styleUri: MapboxStyles.MAPBOX_STREETS,
       viewport: CameraViewportState(
-        center: Point(coordinates: Position(122.5621, 10.7202)), // lng, lat
+        center: Point(
+          coordinates: Position(
+            widget.centerLng ?? 122.5621,
+            widget.centerLat ?? 10.7202,
+          ),
+        ),
         zoom: widget.zoom,
       ),
       onMapCreated: (MapboxMap map) async {
@@ -480,11 +492,11 @@ class IloiloMapState extends State<IloiloMap> {
         await map.setBounds(
           CameraBoundsOptions(
             bounds: CoordinateBounds(
-              southwest: Point(coordinates: Position(122.47, 10.64)),
-              northeast: Point(coordinates: Position(122.62, 10.78)),
+              southwest: Point(coordinates: Position(122.15, 10.60)),
+              northeast: Point(coordinates: Position(122.65, 10.82)),
               infiniteBounds: false,
             ),
-            minZoom: 11,
+            minZoom: 10, 
             maxZoom: 18,
           ),
         );
@@ -497,6 +509,9 @@ class IloiloMapState extends State<IloiloMap> {
         _styleLoaded = true;
         _scheduleDraw(fit: widget.highlight != null || widget.lines.isNotEmpty);
       },
+
+      onMapLoadedListener: (_) => widget.onMapLoaded?.call(),
+      onMapLoadErrorListener: (_) => widget.onMapLoadError?.call(),
     );
   }
 }

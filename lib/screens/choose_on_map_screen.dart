@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
 import '../services/geocoding_service.dart';
 import '../utils/app_theme.dart';
+import '../utils/service_boundary.dart'; 
 import '../widgets/iloilo_map.dart';
 import '../widgets/pin_sheet.dart';
+import '../widgets/error_state.dart';
 
 // Choose on map screen: the user pans the map under a fixed pin at the center.
 // On confirm, the map's center coordinates are returned to the caller via Navigator.pop.
@@ -25,15 +28,63 @@ class _ChooseOnMapScreenState extends State<ChooseOnMapScreen> {
   // reads the current map center (the point under the pin)
   // then returns it to the previous screen as a (lat, lng) record.
   bool _loading = false;
+  bool _mapLoaded = false;
+  bool _mapFailed = false;
+  int _mapAttempt = 0;
+  Timer? _loadTimer;
+
+  void _startLoadTimer() {
+    _loadTimer?.cancel();
+    _loadTimer = Timer(const Duration(seconds: 8), () {
+      if (!_mapLoaded && mounted) setState(() => _mapFailed = true);
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _startLoadTimer();
+  }
+
+  @override
+  void dispose() {
+    _loadTimer?.cancel();
+    super.dispose();
+  }
+
+  // New key rebuilds the MapWidget so it tries loading again.
+  void _retryMap() {
+    setState(() {
+      _mapLoaded = false;
+      _mapFailed = false;
+      _map = null;
+      _mapAttempt++;
+    });
+    _startLoadTimer();
+  }
 
   Future<void> _confirm() async {
+    if (_mapFailed) return;
+
     final camera = await _map?.getCameraState();
     if (camera == null || !mounted) return;
-    setState(() => _loading = true);
 
     final pos = camera.center.coordinates;
     final lat = pos.lat.toDouble();
     final lng = pos.lng.toDouble();
+
+    // reject pinned location if outside of mia and ilo
+    if (!isWithinBounds(lat, lng)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This app only covers Miagao to Iloilo City for now.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _loading = true);
+
     final name = await _poiNameAt(camera.center) ??
       await GeocodingService.reverse(lat, lng) ??
       'Pinned location';
@@ -76,25 +127,53 @@ class _ChooseOnMapScreenState extends State<ChooseOnMapScreen> {
         children: [
           // Layer 1: map (bounds and style are set inside IloiloMap)
           IloiloMap(
+            key: ValueKey(_mapAttempt),
             zoom: 14,
             onMapCreated: (map) => _map = map,
+            onMapLoaded: () {
+              _loadTimer?.cancel();
+              if (!mounted) return;
+              setState(() {
+                _mapLoaded = true;
+                _mapFailed = false;
+              });
+            },
+            // Only a failure before the first load counts. Later tile hiccups are ignored.
+            onMapLoadError: () {
+              if (!_mapLoaded && mounted && !_mapFailed) {
+                setState(() => _mapFailed = true);
+              }
+            },
           ),
 
           // Layer 2: fixed center pin. 
           // IgnorePointer lets touches pass thru to the map so panning still works under the pin.
           // Tip of the pin sits on the exact map center.
-          IgnorePointer(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 48),
-                child: Icon(
-                  Icons.location_on,
-                  size: 48,
-                  color: isStart ? AppTheme.primary : AppTheme.destination,
+          if (_mapFailed)
+            Positioned.fill(
+              child: Container(
+                color: const Color(0xFFECEEF0),
+                alignment: Alignment.center,
+                child: ErrorState(
+                  title: 'Map couldn’t load',
+                  onRetry: _retryMap,
+                  retryLabel: 'Retry',
+                ),
+              ),
+            )
+          else
+            IgnorePointer(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 48),
+                  child: Icon(
+                    Icons.location_on,
+                    size: 48,
+                    color: isStart ? AppTheme.primary : AppTheme.destination,
+                  ),
                 ),
               ),
             ),
-          ),
 
           // Layer 3: floating instruction card with the back button
           Positioned(
@@ -121,6 +200,7 @@ class _ChooseOnMapScreenState extends State<ChooseOnMapScreen> {
               isStart: isStart,
               confirmLabel: isStart ? 'Confirm start location' : 'Confirm destination',
               loading: _loading,
+              enabled: _mapLoaded && !_mapFailed,
               onConfirm: _confirm,
             ),
           ),
