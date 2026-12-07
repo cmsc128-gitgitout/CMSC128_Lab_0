@@ -4,6 +4,7 @@ import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
 import '../services/geocoding_service.dart';
 import '../utils/app_theme.dart';
+import '../utils/service_boundary.dart'; 
 import '../widgets/iloilo_map.dart';
 import '../widgets/pin_sheet.dart';
 import '../widgets/error_state.dart';
@@ -67,11 +68,23 @@ class _ChooseOnMapScreenState extends State<ChooseOnMapScreen> {
 
     final camera = await _map?.getCameraState();
     if (camera == null || !mounted) return;
-    setState(() => _loading = true);
 
     final pos = camera.center.coordinates;
     final lat = pos.lat.toDouble();
     final lng = pos.lng.toDouble();
+
+    // reject pinned location if outside of mia and ilo
+    if (!isWithinBounds(lat, lng)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This app only covers Miagao to Iloilo City for now.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _loading = true);
+
     final name = await _poiNameAt(camera.center) ??
       await GeocodingService.reverse(lat, lng) ??
       'Pinned location';
