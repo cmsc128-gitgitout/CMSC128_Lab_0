@@ -3,7 +3,7 @@
 import 'walk_helper.dart';
 
 // set to true while testing outside Iloilo just set to false if ever
-const bool skipBoundsCheck = true;
+const bool skipBoundsCheck = false;
 
 const double serviceCenterLatitude = 10.6900;
 const double serviceCenterLongitude = 122.4000;
