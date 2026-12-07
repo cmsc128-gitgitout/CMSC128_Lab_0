@@ -23,12 +23,13 @@ class TripCompletionSheet extends StatelessWidget {
   Widget _stat(String label, String value) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 5),
+        padding: const EdgeInsets.symmetric(vertical: 6),
         decoration: BoxDecoration(
-          color: const Color(0xFFD8EAFA),
+          color: const Color(0xFFD1E7FB),
           borderRadius: BorderRadius.circular(7),
         ),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               label,
@@ -58,8 +59,9 @@ class TripCompletionSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return TripBottomSheet(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+        padding: const EdgeInsets.only(top: 2),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Image.asset(
               'assets/images/mascot.png',
@@ -68,7 +70,7 @@ class TripCompletionSheet extends StatelessWidget {
               fit: BoxFit.contain,
               semanticLabel: 'Tara Larga mascot',
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 6),
             const Text(
               'Trip complete',
               style: TextStyle(
@@ -77,22 +79,25 @@ class TripCompletionSheet extends StatelessWidget {
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(height: 1),
+            const SizedBox(height: 2),
             const Text(
               'Saved to your trip history',
               style: TextStyle(color: Color(0xFF667085), fontSize: 10),
             ),
-            const Spacer(),
-            Row(
-              children: [
-                _stat('Time', '$durationMinutes min'),
-                const SizedBox(width: 6),
-                _stat('Distance', '${distanceKm.toStringAsFixed(1)} km'),
-                const SizedBox(width: 6),
-                _stat('Fare', _formatFare(fare)),
-              ],
+            const SizedBox(height: 14),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 22),
+              child: Row(
+                children: [
+                  _stat('Time', '$durationMinutes min'),
+                  const SizedBox(width: 6),
+                  _stat('Distance', '${distanceKm.toStringAsFixed(1)} km'),
+                  const SizedBox(width: 6),
+                  _stat('Fare', _formatFare(fare)),
+                ],
+              ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             TripPrimaryButton(label: 'Back to home', onPressed: onBackToHome),
           ],
         ),

@@ -53,6 +53,9 @@ void main() {
       ),
       findsOneWidget,
     );
+    final homeButton = find.widgetWithText(FilledButton, 'Back to home');
+    expect(tester.getTopLeft(homeButton).dx, 22);
+    expect(tester.getSize(homeButton).height, 40);
 
     await tester.tap(find.widgetWithText(TripPrimaryButton, 'Back to home'));
     expect(returnedHome, isTrue);
