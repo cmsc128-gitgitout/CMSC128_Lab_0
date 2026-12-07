@@ -196,7 +196,7 @@ class IloiloMapState extends State<IloiloMap> {
         if (l.coordinates.length >= 2)
           {
             'type': 'Feature',
-            'properties': {'color': l.colorHex, 'offset': l.offset},
+            'properties': {'color': l.colorHex},
             'geometry': {'type': 'LineString', 'coordinates': l.coordinates},
           },
     ],
@@ -326,7 +326,6 @@ class IloiloMapState extends State<IloiloMap> {
             id: _linesLayer,
             sourceId: _linesSource,
             lineColorExpression: ['get', 'color'],
-            lineOffsetExpression: ['coalesce', ['get', 'offset'], 0],
             lineWidth: 4.0,
             lineCap: LineCap.ROUND,
             lineJoin: LineJoin.ROUND,
