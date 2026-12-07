@@ -74,15 +74,11 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
         selected == null ? null : tripColorHex(_options.indexOf(selected));
 
     if (selected == null) {
-      // Spread the trips side by side so shared roads don't overlap.
-      const gap = 4.0; // match the line width
-      final count = _options.length;
       _lines = [
         for (var i = _options.length - 1; i >= 0; i--)
           MapLine(
             coordinates: _options[i].path,
             colorHex: tripColorHex(i),
-            offset: (i - (count - 1) / 2) * gap,
             label: tripLabel(i),
           ),
       ];
