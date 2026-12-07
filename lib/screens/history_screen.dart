@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/trip_history_entry.dart';
 import '../providers/transit_provider.dart';
 import '../utils/app_theme.dart';
-import '../widgets/clear_history_confirmation_dialog.dart';
+import '../widgets/history_confirmation_dialog.dart';
 import 'route_results_screen.dart';
 import 'plan_trip_screen.dart';
 
@@ -200,7 +200,11 @@ class HistoryScreen extends StatelessWidget {
   ) async {
     final shouldClear = await showDialog<bool>(
       context: context,
-      builder: (_) => const ClearHistoryConfirmationDialog(),
+      builder: (_) => const HistoryConfirmationDialog(
+        title: 'Clear History?',
+        message: 'All saved trips will be removed from your history.',
+        confirmLabel: 'Clear All',
+      ),
     );
     if (!context.mounted || shouldClear != true) return;
 
@@ -218,6 +222,16 @@ class HistoryScreen extends StatelessWidget {
     TransitProvider transit,
     TripHistoryEntry trip,
   ) async {
+    final shouldRemove = await showDialog<bool>(
+      context: context,
+      builder: (_) => const HistoryConfirmationDialog(
+        title: 'Remove Trip?',
+        message: 'This trip will be removed from your history.',
+        confirmLabel: 'Remove Trip',
+      ),
+    );
+    if (!context.mounted || shouldRemove != true) return;
+
     try {
       await transit.removeTripHistory(trip.id);
     } on Exception catch (error) {

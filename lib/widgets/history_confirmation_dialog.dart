@@ -1,10 +1,21 @@
 import 'package:flutter/material.dart';
 
-class ClearHistoryConfirmationDialog extends StatelessWidget {
-  const ClearHistoryConfirmationDialog({super.key});
+class HistoryConfirmationDialog extends StatelessWidget {
+  const HistoryConfirmationDialog({
+    super.key,
+    required this.title,
+    required this.message,
+    required this.confirmLabel,
+    this.cancelLabel = 'Cancel',
+  });
 
   static const _blue = Color(0xFF1261A6);
   static const _red = Color(0xFFE44832);
+
+  final String title;
+  final String message;
+  final String confirmLabel;
+  final String cancelLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -14,26 +25,26 @@ class ClearHistoryConfirmationDialog extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: ConstrainedBox(
         key: const ValueKey('clear-history-dialog-content'),
-        constraints: const BoxConstraints(maxWidth: 320),
+        constraints: const BoxConstraints(maxWidth: 280),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'Clear History?',
+              Text(
+                title,
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   color: Color(0xFF101828),
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'All saved trips will be removed from your history.',
+              Text(
+                message,
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   color: Color(0xFF475467),
                   fontSize: 12,
                   height: 1.3,
@@ -52,9 +63,9 @@ class ClearHistoryConfirmationDialog extends StatelessWidget {
                           padding: EdgeInsets.zero,
                           shape: const StadiumBorder(),
                         ),
-                        child: const Text(
-                          'Cancel',
-                          style: TextStyle(
+                        child: Text(
+                          cancelLabel,
+                          style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                           ),
@@ -74,9 +85,9 @@ class ClearHistoryConfirmationDialog extends StatelessWidget {
                           padding: EdgeInsets.zero,
                           shape: const StadiumBorder(),
                         ),
-                        child: const Text(
-                          'Clear All',
-                          style: TextStyle(
+                        child: Text(
+                          confirmLabel,
+                          style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                           ),

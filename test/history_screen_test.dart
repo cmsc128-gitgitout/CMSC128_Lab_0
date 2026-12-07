@@ -10,7 +10,7 @@ import 'package:tara_larga/providers/transit_provider.dart';
 import 'package:tara_larga/screens/history_screen.dart';
 import 'package:tara_larga/screens/plan_trip_screen.dart';
 import 'package:tara_larga/services/transit_service.dart';
-import 'package:tara_larga/widgets/clear_history_confirmation_dialog.dart';
+import 'package:tara_larga/widgets/history_confirmation_dialog.dart';
 
 void main() {
   setUp(() {
@@ -94,16 +94,22 @@ void main() {
 
     await tester.tap(find.text('Clear'));
     await tester.pumpAndSettle();
-    expect(find.byType(ClearHistoryConfirmationDialog), findsOneWidget);
+    expect(find.byType(HistoryConfirmationDialog), findsOneWidget);
     expect(find.text('Clear History?'), findsOneWidget);
+    expect(
+      tester
+          .getSize(find.byKey(const ValueKey('clear-history-dialog-content')))
+          .width,
+      280,
+    );
 
-    await tester.tap(find.text('Keep History'));
+    await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(find.text('SM City Iloilo'), findsOneWidget);
 
     await tester.tap(find.text('Clear'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Clear History'));
+    await tester.tap(find.text('Clear All'));
     await tester.pumpAndSettle();
     expect(find.text('No trips yet'), findsOneWidget);
   });
@@ -130,6 +136,18 @@ void main() {
     expect(find.text('Remove from history'), findsOneWidget);
 
     await tester.tap(find.text('Remove from history'));
+    await tester.pumpAndSettle();
+    expect(find.text('Remove Trip?'), findsOneWidget);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('SM City Iloilo'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Trip options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove from history'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove Trip'));
     await tester.pumpAndSettle();
     expect(find.text('No trips yet'), findsOneWidget);
   });
