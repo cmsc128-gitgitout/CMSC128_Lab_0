@@ -11,6 +11,7 @@ import '../widgets/live_navigation_data.dart';
 import '../widgets/live_navigation_sheet.dart';
 import '../widgets/route_details_sheet.dart';
 import '../widgets/suggested_routes_sheet.dart';
+import '../widgets/trip_completion_sheet.dart';
 import '../utils/trip_colors.dart';
 
 // Shown after the user picked a start and a destination: map with all trips drawn, a top card, and the list of trips.
@@ -39,6 +40,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
   List<TripOption> _options = const [];
   TripOption? _selectedOption;
   bool _isNavigating = false;
+  bool _tripCompleted = false;
   int _navigationStep = 0;
 
   // Student / Senior / PWD toggle
@@ -70,8 +72,9 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
     final selected = _selectedOption;
 
     // Same color as the selected trip's card stripe.
-    final selectedHex =
-        selected == null ? null : tripColorHex(_options.indexOf(selected));
+    final selectedHex = selected == null
+        ? null
+        : tripColorHex(_options.indexOf(selected));
 
     if (selected == null) {
       // Spread the trips side by side so shared roads don't overlap.
@@ -150,6 +153,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
   void _startNavigation() {
     setState(() {
       _isNavigating = true;
+      _tripCompleted = false;
       _navigationStep = 0;
     });
   }
@@ -163,6 +167,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
   void _cancelNavigation() {
     setState(() {
       _isNavigating = false;
+      _tripCompleted = false;
       _navigationStep = 0;
     });
   }
@@ -170,7 +175,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
   void _finishNavigation() {
     setState(() {
       _isNavigating = false;
-      _navigationStep = 0;
+      _tripCompleted = true;
     });
   }
 
@@ -220,6 +225,13 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                 ),
               ),
             )
+          else if (_tripCompleted)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: TripArrivalBanner(destination: _destination.name),
+            )
           else if (_isNavigating)
             Positioned(
               top: 0,
@@ -256,7 +268,13 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
               left: 0,
               right: 0,
               bottom: 0,
-              height: size.height * (_isNavigating ? 0.48 : 0.52),
+              height:
+                  size.height *
+                  (_isNavigating
+                      ? 0.48
+                      : _tripCompleted
+                      ? 0.45
+                      : 0.52),
               child: _isNavigating
                   ? LiveNavigationSheet(
                       data: navigationData,
@@ -265,6 +283,17 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                       onNextStep: _navigationStep < 2
                           ? _advanceNavigationStep
                           : null,
+                    )
+                  : _tripCompleted
+                  ? TripCompletionSheet(
+                      durationMinutes: selectedOption.durationMinutes,
+                      distanceKm: selectedOption.distanceKm,
+                      fare: _discounted
+                          ? selectedOption.discountedFare
+                          : selectedOption.fare,
+                      onBackToHome: () =>
+                          Navigator.of(context)
+                              .popUntil((route) => route.isFirst),
                     )
                   : RouteDetailsSheet(
                       option: selectedOption,
