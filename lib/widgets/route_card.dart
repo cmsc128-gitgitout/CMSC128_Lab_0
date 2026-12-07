@@ -17,6 +17,7 @@ class RouteCard extends StatefulWidget {
     this.discountedFare,
     this.dropOffs = const [],
     this.onViewMap,
+    this.onMapTap,
     this.initiallyExpanded = false,
     this.routePath = const [],
     this.routeColor = '#1261A6',
@@ -40,6 +41,7 @@ class RouteCard extends StatefulWidget {
   final double? endLat;
   final double? endLng;
   final VoidCallback? onViewMap;
+  final VoidCallback? onMapTap;
   final bool initiallyExpanded;
   final List<List<double>> routePath;
   final String routeColor;
@@ -83,17 +85,24 @@ class _RouteCardState extends State<RouteCard> {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-      child: RouteMiniMap(
-        startLat: start?[1] ?? widget.startLat!,
-        startLng: start?[0] ?? widget.startLng!,
-        endLat: end?[1] ?? widget.endLat!,
-        endLng: end?[0] ?? widget.endLng!,
-        routePath: path,
-        routeColor: widget.routeColor,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onMapTap,
+        // IgnorePointer: the map is a native view that would swallow the tap.
+        child: IgnorePointer(
+          child: RouteMiniMap(
+            startLat: start?[1] ?? widget.startLat!,
+            startLng: start?[0] ?? widget.startLng!,
+            endLat: end?[1] ?? widget.endLat!,
+            endLng: end?[0] ?? widget.endLng!,
+            routePath: path,
+            routeColor: widget.routeColor,
+          ),
+        ),
       ),
     );
   }
-
+  
 Widget _buildDetails() {
   const previewCount = 2;
   final all = widget.dropOffs;
