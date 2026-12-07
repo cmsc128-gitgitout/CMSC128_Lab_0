@@ -19,12 +19,14 @@ class LiveNavigationSheet extends StatelessWidget {
     required this.data,
     required this.onCancel,
     required this.onFinish,
+    this.isTripFinished = false,
     this.onNextStep,
   });
 
   final LiveNavigationData data;
   final VoidCallback onCancel;
   final VoidCallback onFinish;
+  final bool isTripFinished;
   final VoidCallback? onNextStep;
 
   Future<void> _confirmCancel(BuildContext context) async {
@@ -102,11 +104,15 @@ class LiveNavigationSheet extends StatelessWidget {
                             SizedBox(
                               height: 34,
                               child: OutlinedButton(
-                                onPressed: () => _confirmCancel(context),
+                                onPressed: isTripFinished ? null : () => _confirmCancel(context),
                                 style: OutlinedButton.styleFrom(
-                                  foregroundColor: const Color(0xFFE44832),
-                                  side: const BorderSide(
-                                    color: Color(0xFFE44832),
+                                  foregroundColor:isTripFinished
+                                    ? const Color(0xFF98A2B3)
+                                    : const Color(0xFFE44832),
+                                  side: BorderSide(
+                                    color: isTripFinished
+                                      ? const Color(0xFFD0D5DD)
+                                      : const Color(0xFFE44832),
                                   ),
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 12,
@@ -142,7 +148,7 @@ class LiveNavigationSheet extends StatelessWidget {
                         width: double.infinity,
                         height: 40,
                         child: FilledButton(
-                          onPressed: onFinish,
+                          onPressed: isTripFinished ? onFinish : null,
                           style: FilledButton.styleFrom(
                             backgroundColor: _navigationBlue,
                             padding: EdgeInsets.zero,

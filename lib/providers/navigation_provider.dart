@@ -9,7 +9,7 @@ import '../services/location_tracking_service.dart';
 import '../utils/live_nav.dart';
 
 // how close in meters to the end of a leg before we count it as arrived. just change it later if ever
-const double arrivalThresholdMeters = 20;
+const double arrivalThresholdMeters = 100;
 
 class NavigationProvider extends ChangeNotifier {
   final LocationTrackingService _trackingService = LocationTrackingService();

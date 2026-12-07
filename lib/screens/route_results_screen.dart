@@ -385,6 +385,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
               Positioned.fill(
                 child: LiveNavigationSheet(
                   data: navigationData,
+                  isTripFinished: nav.isTripFinished,
                   onCancel: _endNavigation,
                   onFinish: _endNavigation,
                   onNextStep: kDebugMode
