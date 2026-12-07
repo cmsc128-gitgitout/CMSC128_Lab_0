@@ -71,8 +71,8 @@ class TripCompletionSheet extends StatelessWidget {
           children: [
             Image.asset(
               mascotAsset,
-              width: 76,
-              height: 66,
+              width: 92,
+              height: 80,
               fit: BoxFit.contain,
               semanticLabel: 'Tara Larga mascot',
             ),
