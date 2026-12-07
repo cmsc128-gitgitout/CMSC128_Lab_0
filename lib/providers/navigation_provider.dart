@@ -78,6 +78,8 @@ class NavigationProvider extends ChangeNotifier {
     _trackingService.stopTracking();
     _isNavigating = false;
     _activeTrip = null;
+    _isTripFinished = false;
+    _currentLegIndex = 0;
     notifyListeners();
   }
 
