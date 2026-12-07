@@ -286,7 +286,7 @@ class _TripHistoryCard extends StatelessWidget {
                 child: Column(
                   children: [
                     _stopRow(
-                      icon: Icons.circle_outlined,
+                      icon: Icons.circle,
                       color: AppTheme.primary,
                       name: entry.originName,
                     ),

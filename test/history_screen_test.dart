@@ -67,7 +67,7 @@ void main() {
       find.byWidgetPredicate(
         (widget) =>
             widget is Icon &&
-            widget.icon == Icons.circle_outlined &&
+            widget.icon == Icons.circle &&
             widget.color == const Color(0xFF015798),
       ),
       findsOneWidget,
