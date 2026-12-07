@@ -20,11 +20,8 @@ class BoardingPoint {
 
   factory BoardingPoint.fromMap(String id, Map<String, dynamic> map) {
     final rawSchedule = map['schedule'] as String?;
-    final formattedSchedule = rawSchedule == null || rawSchedule.isEmpty
-        ? null
-        : rawSchedule.toLowerCase().startsWith('daily')
-            ? rawSchedule
-            : 'Daily • $rawSchedule';
+    final schedule =
+        (rawSchedule == null || rawSchedule.isEmpty) ? null : rawSchedule;
 
     return BoardingPoint(
       id: id,
@@ -33,7 +30,7 @@ class BoardingPoint {
       lng: (map['lng'] as num).toDouble(),
       isTerminal: map['is_terminal'] as bool? ?? false,
       address: map['address'] as String?,
-      schedule: formattedSchedule,
+      schedule: schedule,
     );
   }
 
