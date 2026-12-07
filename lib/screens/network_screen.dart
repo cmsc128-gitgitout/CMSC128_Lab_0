@@ -23,8 +23,16 @@ class _NetworkScreenState extends State<NetworkScreen> {
   static const _tabs = ['Routes', 'Terminals'];
 
   int _tab = 0;
-  int _filter = 0; // UI-only for now
+  int _filter = 0;
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
   final Set<String> _returning = {}; // route numbers showing their returning direction
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   void _toast(String message) {
     ScaffoldMessenger.of(context)
@@ -157,15 +165,36 @@ class _NetworkScreenState extends State<NetworkScreen> {
           const SizedBox(width: 10),
           Expanded(
             child: TextField(
-              onTap: () => _toast('TODO: open route search'),
+              controller: _searchController,
+              onChanged: (query) => setState(() => _searchQuery = query),
               textAlign: TextAlign.start,
               textAlignVertical: TextAlignVertical.center,
               style: const TextStyle(fontSize: 13),
-              decoration: const InputDecoration(
-                hintText: 'Search destination, route, or stop',
-                hintStyle: TextStyle(fontSize: 13, color: Color(0xFF667085)),
+              decoration: InputDecoration(
+                hintText: _tab == 0
+                    ? 'Search destination, route, or stop'
+                    : 'Search terminal or service',
+                hintStyle: const TextStyle(
+                  fontSize: 13,
+                  color: Color(0xFF667085),
+                ),
                 border: InputBorder.none,
                 isCollapsed: true,
+                suffixIcon: _searchQuery.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear search',
+                        icon: const Icon(Icons.close, size: 18),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 32,
+                          minHeight: 32,
+                        ),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _searchQuery = '');
+                        },
+                      ),
               ),
             ),
           ),
@@ -244,9 +273,25 @@ class _NetworkScreenState extends State<NetworkScreen> {
   }
 
   Widget _buildRoutes(TransitProvider provider) {
-    final routes = provider.primaryRoutes;
+    final query = _searchQuery.trim();
+    final routes = provider.primaryRoutes.where((route) {
+      final modeName = provider.modeName(route.transportModeId);
+      if (!_matchesSelectedMode(modeName)) return false;
+      return _matchesQuery([
+        route.routeNo,
+        route.name,
+        modeName,
+        ...route.stopIds.map(provider.stopName),
+      ], query);
+    }).toList();
     if (routes.isEmpty) {
-      return const Center(child: Text('No routes found'));
+      return Center(
+        child: Text(
+          query.isEmpty && _filter == 0
+              ? 'No routes found'
+              : 'No routes match your search',
+        ),
+      );
     }
     return ListView(
       padding: const EdgeInsets.only(bottom: 16),
@@ -322,9 +367,20 @@ class _NetworkScreenState extends State<NetworkScreen> {
   }
 
   Widget _buildTerminals(TransitProvider provider) {
-    final terminals = provider.terminals;
+    final query = _searchQuery.trim();
+    final terminals = provider.terminals.where((terminal) {
+      final services = provider.modeNamesServing(terminal.id);
+      return (_filter == 0 || services.any(_matchesSelectedMode)) &&
+          _matchesQuery([terminal.name, ...services], query);
+    }).toList();
     if (terminals.isEmpty) {
-      return const Center(child: Text('No terminals found'));
+      return Center(
+        child: Text(
+          query.isEmpty && _filter == 0
+              ? 'No terminals found'
+              : 'No terminals match your search',
+        ),
+      );
     }
     return ListView(
       padding: const EdgeInsets.only(bottom: 16),
@@ -344,6 +400,25 @@ class _NetworkScreenState extends State<NetworkScreen> {
           ),
       ],
     );
+  }
+
+  bool _matchesSelectedMode(String modeName) {
+    if (_filter == 0) return true;
+    final mode = modeName.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    return switch (_filter) {
+      1 => mode == 'jeepney',
+      2 => mode == 'ebus',
+      _ => true,
+    };
+  }
+
+  bool _matchesQuery(Iterable<String> values, String query) {
+    if (query.isEmpty) return true;
+    final searchableText = values.join(' ').toLowerCase();
+    return query
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .every(searchableText.contains);
   }
 
   Widget _sectionTitle(String title) {
