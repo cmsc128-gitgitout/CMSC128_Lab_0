@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/trip_option.dart';
 import '../widgets/live_navigation_data.dart';
 import 'live_nav.dart';
+import 'route_finder.dart' show discountedFareFor;
 
 String _distance(double meters) => meters >= 1000
     ? '${(meters / 1000).toStringAsFixed(1)} km'
@@ -19,6 +20,7 @@ LiveNavigationData buildLiveNavigationData({
   RemainingProgress? progress,
   NextStopInfo? nextStop,
   String? gpsError,
+  bool discounted = false,
 }) {
   final legs = trip.legs;
   final index = legIndex.clamp(0, legs.length - 1).toInt();
@@ -61,9 +63,9 @@ LiveNavigationData buildLiveNavigationData({
 
   return LiveNavigationData(
     destination: leg.to.name,
-    instruction: leg.isWalk ? 'Walk to ${leg.to.name}' : 'Ride ${leg.routeName}',
+    instruction: leg.isWalk ? 'Walk to ${leg.to.name}' : 'Ride ${leg.routeName} (${_peso(discounted ? discountedFareFor(leg.fare) : leg.fare)})',
     instructionDetail: detail,
-    instructionHint: gpsError, // shows as the amber strip under the banner
+    instructionHint: gpsError ?? _signboardHint(leg, nextStop), // shows as the amber strip under the banner
     instructionIcon:
         leg.isWalk ? Icons.directions_walk : Icons.directions_bus_filled,
     stepNumber: index + 1,
@@ -166,4 +168,26 @@ List<NavigationInstruction> _rideInstructions(
       isCurrent: atDropOff,
     ),
   ];
+}
+
+// "Look for the signboard ..." strip. Only at the start of a ride leg.
+String? _signboardHint(TripLeg leg, NextStopInfo? nextStop) {
+  if (leg.isWalk) return null;
+
+  // Before the first GPS update, nextStop is null, so we're still at boarding.
+  final stops = leg.stops;
+  final upcomingIndex = nextStop == null
+      ? 0
+      : (stops.length - nextStop.remainingStopsCount)
+            .clamp(0, stops.length)
+            .toInt();
+  if (upcomingIndex > 0) return null; // already riding
+
+  // routeName looks like "Leganes Jeep"; the signboard is just "LEGANES".
+  final board = leg.routeName
+      .replaceAll(RegExp(r'\s*jeep(ney)?\s*$', caseSensitive: false), '')
+      .trim()
+      .toUpperCase();
+  if (board.isEmpty) return null;
+  return 'Look for the signboard “$board”';
 }
