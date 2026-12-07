@@ -8,7 +8,7 @@
     "S01": {
       "name": "Tagbak Terminal",
       "address": "Tagbak, Jaro, Iloilo City",
-      "schedule": "Daily • 5:30 AM - 10:00 PM",
+      "schedule": "5:30 AM - 10:00 PM • Monday to Sunday",
       "lat": 10.762367932820773,
       "lng": 122.57778214831224,
       "is_terminal": true
@@ -54,7 +54,7 @@
     "S09": {
       "name": "Ungka Terminal",
       "address": "Brgy. Camalig, Ungka I, Jaro, Iloilo City",
-      "schedule": "Daily • 6:00 AM - 10:00 PM",
+      "schedule": "6:00 AM - 10:00 PM • Monday to Sunday",
       "lat": 10.746452399543857,
       "lng": 122.5389921789265,
       "is_terminal": true
@@ -172,7 +172,7 @@
     "S28": {
       "name": "Iloilo Ferry Terminal-Parola",
       "address": "Fort San Pedro, Parola, Iloilo City",
-      "schedule": "Daily • 6:00 AM - 10:00 PM",
+      "schedule": "6:00 AM - 10:00 PM • Monday to Sunday",
       "lat": 10.695897738056829,
       "lng": 122.5825744482621,
       "is_terminal": true
@@ -198,7 +198,7 @@
     "S33": {
       "name": "Ceres Terminal, Northbound.",
       "address": "MacArthur Drive, Jaro, Iloilo City",
-      "schedule": "Daily • 6:00 AM - 9:00 PM",
+      "schedule": "6:00 AM - 9:00 PM • Monday to Sunday",
       "lat": 10.754346117918889,
       "lng": 122.57265215356094,
       "is_terminal": true
