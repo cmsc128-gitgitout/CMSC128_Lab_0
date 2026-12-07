@@ -338,10 +338,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
               services: provider.modeNamesServing(terminals[i].id),
               initiallyExpanded: i == 0,
               address: terminals[i].address,
-              // Hook these up once BoardingPoint has the fields, e.g.
-              // subtitle: terminals[i].district,
-              // hours: terminals[i].hours,
-              onDetails: () => _toast('TODO: show terminal details'),
+              hours: terminals[i].schedule,
             ),
           ),
       ],
@@ -370,7 +367,6 @@ class _TerminalCard extends StatefulWidget {
     required this.terminal,
     required this.services,
     required this.initiallyExpanded,
-    required this.onDetails,
     this.subtitle,
     this.address,
     this.hours,
@@ -379,7 +375,6 @@ class _TerminalCard extends StatefulWidget {
   final BoardingPoint terminal;
   final List<String> services;
   final bool initiallyExpanded;
-  final VoidCallback onDetails;
   final String? subtitle; // e.g. "Villa Arevalo District"
   final String? address; // e.g. "Mohon Terminal, Arevalo, Iloilo City"
   final String? hours; // e.g. "8:00 AM – 11:00 PM · Mon–Fri"
@@ -399,18 +394,20 @@ class _TerminalCardState extends State<_TerminalCard> {
     return widget.services.isEmpty ? 'Terminal' : widget.services.join(' / ');
   }
 
-  Widget _infoRow(IconData icon, String text) {
+  Widget _infoRow(String label, String value) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 18, color: const Color(0xFF1261A6)),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(text, style: const TextStyle(fontSize: 12.5)),
-          ),
-        ],
+      child: Text.rich(
+        TextSpan(
+          style: const TextStyle(fontSize: 12.5, color: Colors.black87),
+          children: [
+            TextSpan(
+              text: '$label ',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            TextSpan(text: value),
+          ],
+        ),
       ),
     );
   }
@@ -490,35 +487,13 @@ class _TerminalCardState extends State<_TerminalCard> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (widget.address != null && widget.address!.isNotEmpty)
-                    _infoRow(Icons.location_on_outlined, widget.address!),
-                  if (widget.hours != null)
-                    _infoRow(Icons.access_time, widget.hours!),
-                  if (widget.services.isNotEmpty)
-                    _infoRow(
-                      Icons.directions_bus_outlined,
-                      widget.services.join('  ·  '),
-                    ),
+                    _infoRow('Location:', widget.address!),
+                  if (widget.hours != null && widget.hours!.isNotEmpty)
+                    _infoRow('Schedule:', widget.hours!),
                   const SizedBox(height: 4),
                   RouteMiniMap.pin(
                     lat: widget.terminal.lat,
                     lng: widget.terminal.lng,
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 40,
-                    child: OutlinedButton(
-                      onPressed: widget.onDetails,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF1261A6),
-                        side: const BorderSide(color: Color(0xFF75A9D7)),
-                        shape: const StadiumBorder(),
-                      ),
-                      child: const Text(
-                        'View terminal details',
-                        style: TextStyle(fontSize: 13),
-                      ),
-                    ),
                   ),
                 ],
               ),
