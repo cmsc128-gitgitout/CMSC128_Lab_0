@@ -50,6 +50,7 @@ class IloiloMap extends StatefulWidget {
     this.onMapCreated,
     this.onMapLoaded,
     this.onMapLoadError,
+    this.onUserMoved,
     this.fitOnChange = true,
   });
 
@@ -63,6 +64,7 @@ class IloiloMap extends StatefulWidget {
   final void Function(MapboxMap map)? onMapCreated;
   final VoidCallback? onMapLoaded;
   final VoidCallback? onMapLoadError;
+  final VoidCallback? onUserMoved; // the user dragged the map
   final bool fitOnChange; // false while navigating: don't re-fit on every GPS update
 
   @override
@@ -128,6 +130,19 @@ class IloiloMapState extends State<IloiloMap> {
       ),
     );
     return true;
+  }
+
+  // Eases the camera to the user. Pass zoom only the first time, so later calls don't fight the user's zoom.
+  Future<void> followUser(double lat, double lng, {double? zoom}) async {
+    final map = _map;
+    if (map == null || !_mapReady) return;
+    await map.easeTo(
+      CameraOptions(
+        center: Point(coordinates: Position(lng, lat)),
+        zoom: zoom,
+      ),
+      MapAnimationOptions(duration: 600),
+    );
   }
 
   // ---------------------------------------------------------------------
@@ -503,6 +518,8 @@ class IloiloMapState extends State<IloiloMap> {
         _styleLoaded = true;
         _scheduleDraw(fit: widget.highlight != null || widget.lines.isNotEmpty);
       },
+
+      onScrollListener: (_) => widget.onUserMoved?.call(),
 
       onMapLoadedListener: (_) => widget.onMapLoaded?.call(),
       onMapLoadErrorListener: (_) => widget.onMapLoadError?.call(),

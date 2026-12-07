@@ -57,11 +57,21 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
   List<MapLine> _lines = const [];
   List<MapMarker> _markers = const [];
 
+  final _mapKey = GlobalKey<IloiloMapState>();
+  late final NavigationProvider _nav;
+  bool _following = true;
+
   @override
   void initState() {
     super.initState();
     _origin = widget.origin;
     _destination = widget.destination;
+
+    _nav = context.read<NavigationProvider>();
+    _nav.addListener(_onNavUpdate);
+    // dispose():
+    _nav.removeListener(_onNavUpdate);
+
     final preset = widget.initialOption;
     if (preset != null) {
       _options = [preset];
@@ -178,16 +188,43 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
         }
       }
     }
+
+    _following = true;
+
     final outcome = await context.read<NavigationProvider>().startNavigation(
       option,
     );
-    if (!mounted || outcome == LocationAccessOutcome.granted) return;
+    
+    if (!mounted) return;
+    if (outcome == LocationAccessOutcome.granted) {
+      final p = context.read<NavigationProvider>();
+      if (p.userLatitude != null) {
+        _mapKey.currentState?.followUser(p.userLatitude!, p.userLongitude!, zoom: 17);
+      }
+      return;
+    }
+
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(_permissionMessage(outcome))));
   }
 
   void _endNavigation() => context.read<NavigationProvider>().stopNavigation();
+
+  // Runs on every GPS update. Keeps the camera on the user while following.
+  void _onNavUpdate() {
+    final lat = _nav.userLatitude, lng = _nav.userLongitude;
+    if (!_nav.isNavigating || !_following || lat == null || lng == null) return;
+    _mapKey.currentState?.followUser(lat, lng);
+  }
+
+  void _recenter() {
+    final lat = _nav.userLatitude, lng = _nav.userLongitude;
+    setState(() => _following = true);
+    if (lat != null && lng != null) {
+      _mapKey.currentState?.followUser(lat, lng, zoom: 17);
+    }
+  }
 
   String _permissionMessage(LocationAccessOutcome outcome) => switch (outcome) {
     LocationAccessOutcome.servicesDisabled =>
@@ -248,6 +285,10 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
             // Map: draws all options until one is selected.
             Positioned.fill(
               child: IloiloMap(
+                key: _mapKey,
+                onUserMoved: () {
+                  if (isNavigating && _following) setState(() => _following = false);
+                },
                 lines: navTrip != null
                     ? _navigationLines(nav, navTrip, _hexFor(navTrip))
                     : _lines,
@@ -345,6 +386,19 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                   onSelected: _selectOption,
                   discounted: _discounted,
                   onDiscountedChanged: _setDiscounted,
+                ),
+              ),
+            if (isNavigating && !_following)
+              Positioned(
+                right: 16,
+                top: topInset + 140,
+                child: FloatingActionButton.small(
+                  heroTag: 'recenter',
+                  onPressed: _recenter,
+                  backgroundColor: Colors.white,
+                  foregroundColor: AppTheme.primary,
+                  tooltip: 'Recenter',
+                  child: const Icon(Icons.my_location),
                 ),
               ),
           ],

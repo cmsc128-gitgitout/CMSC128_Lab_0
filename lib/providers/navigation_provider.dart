@@ -26,6 +26,9 @@ class NavigationProvider extends ChangeNotifier {
   RemainingProgress? _remainingProgress;
   NextStopInfo? _nextStop; 
 
+  double? _userLatitude; 
+  double? _userLongitude;
+
   TripOption? get activeTrip => _activeTrip;
   bool get isNavigating => _isNavigating;
   bool get isTripFinished => _isTripFinished;
@@ -35,6 +38,9 @@ class NavigationProvider extends ChangeNotifier {
   SplitPath? get currentSplitPath => _currentSplitPath;
   RemainingProgress? get remainingProgress => _remainingProgress;
   NextStopInfo? get nextStop => _nextStop; 
+
+  double? get userLatitude => _userLatitude;    
+  double? get userLongitude => _userLongitude;  
 
   //walk or jeepney leg the user is currently on
   TripLeg? get currentLeg {
@@ -54,6 +60,8 @@ class NavigationProvider extends ChangeNotifier {
     _currentSplitPath = null;
     _remainingProgress = null;
     _nextStop = null; 
+    _userLatitude = null;
+    _userLongitude = null;
     _gpsErrorMessage = null;
     notifyListeners();
 
@@ -80,6 +88,8 @@ class NavigationProvider extends ChangeNotifier {
     _activeTrip = null;
     _isTripFinished = false;
     _currentLegIndex = 0;
+    _userLatitude = null;
+    _userLongitude = null;
     notifyListeners();
   }
 
@@ -97,6 +107,9 @@ class NavigationProvider extends ChangeNotifier {
 
     // clear prev warning
     _gpsErrorMessage = null;
+
+    _userLatitude = userLatitude;
+    _userLongitude = userLongitude;
 
 
 
