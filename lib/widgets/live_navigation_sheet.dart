@@ -88,10 +88,7 @@ class LiveNavigationSheet extends StatelessWidget {
             ),
           ),
           if (data.isFinalStep)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-              child: TripPrimaryButton(label: 'Finish', onPressed: onFinish),
-            )
+            TripPrimaryButton(label: 'Finish', onPressed: onFinish)
           else if (nextStepTitle != null &&
               nextStepDetail != null &&
               nextStepIcon != null)
