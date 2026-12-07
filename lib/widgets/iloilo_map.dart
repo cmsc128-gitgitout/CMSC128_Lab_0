@@ -50,6 +50,8 @@ class IloiloMap extends StatefulWidget {
     this.onMapCreated,
     this.onMapLoaded,
     this.onMapLoadError,
+    this.centerLat,
+    this.centerLng,
   });
 
   final List<TransitRoute> routes; // old behaviour (Network screen)
@@ -62,6 +64,8 @@ class IloiloMap extends StatefulWidget {
   final void Function(MapboxMap map)? onMapCreated;
   final VoidCallback? onMapLoaded;
   final VoidCallback? onMapLoadError;
+  final double? centerLat; // optional starting camera
+  final double? centerLng;
 
   @override
   State<IloiloMap> createState() => IloiloMapState();
@@ -475,7 +479,12 @@ class IloiloMapState extends State<IloiloMap> {
     return MapWidget(
       styleUri: MapboxStyles.MAPBOX_STREETS,
       viewport: CameraViewportState(
-        center: Point(coordinates: Position(122.5621, 10.7202)), // lng, lat
+        center: Point(
+          coordinates: Position(
+            widget.centerLng ?? 122.5621,
+            widget.centerLat ?? 10.7202,
+          ),
+        ),
         zoom: widget.zoom,
       ),
       onMapCreated: (MapboxMap map) async {
