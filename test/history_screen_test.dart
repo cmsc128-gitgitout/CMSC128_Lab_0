@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tara_larga/models/boarding_point.dart';
 import 'package:tara_larga/models/transit_route.dart';
+import 'package:tara_larga/models/trip_history_entry.dart';
 import 'package:tara_larga/models/transport_mode.dart';
 import 'package:tara_larga/providers/transit_provider.dart';
 import 'package:tara_larga/screens/history_screen.dart';
@@ -10,6 +12,10 @@ import 'package:tara_larga/screens/plan_trip_screen.dart';
 import 'package:tara_larga/services/transit_service.dart';
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   testWidgets('empty history offers navigation to trip planning', (
     tester,
   ) async {
@@ -39,7 +45,76 @@ void main() {
     expect(find.byType(PlanTripScreen), findsOneWidget);
     expect(find.text('Plan your trip'), findsOneWidget);
   });
+
+  testWidgets('planned trips show endpoint markers and can be cleared', (
+    tester,
+  ) async {
+    final provider = TransitProvider(_FakeTransitService());
+    await provider.saveTripHistory(_sampleTrip);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: provider,
+        child: const MaterialApp(home: HistoryScreen()),
+      ),
+    );
+
+    expect(find.text('TODAY'), findsOneWidget);
+    expect(find.text('Central Philippine University'), findsOneWidget);
+    expect(find.text('SM City Iloilo'), findsOneWidget);
+    expect(find.text('Jeepney · 18 min · ₱19'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Icon &&
+            widget.icon == Icons.circle_outlined &&
+            widget.color == const Color(0xFF015798),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Icon &&
+            widget.icon == Icons.location_on_outlined &&
+            widget.color == const Color(0xFFD32F2F),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+    expect(find.text('No trips yet'), findsOneWidget);
+  });
+
+  test('saved trips load from local storage', () async {
+    final provider = TransitProvider(_FakeTransitService());
+    await provider.saveTripHistory(_sampleTrip);
+
+    final restored = TransitProvider(_FakeTransitService());
+    await restored.load();
+
+    expect(restored.tripHistory, hasLength(1));
+    expect(restored.tripHistory.single.originId, _sampleTrip.originId);
+    expect(
+      restored.tripHistory.single.destinationName,
+      _sampleTrip.destinationName,
+    );
+    expect(restored.tripHistory.single.createdAt, _sampleTrip.createdAt);
+  });
 }
+
+final _sampleTrip = TripHistoryEntry(
+  id: 'trip-1',
+  originId: 'cpu',
+  originName: 'Central Philippine University',
+  destinationId: 'sm-city',
+  destinationName: 'SM City Iloilo',
+  modeName: 'Jeepney',
+  durationMinutes: 18,
+  fare: 19,
+  createdAt: DateTime.now(),
+);
 
 class _FakeTransitService implements TransitService {
   @override
