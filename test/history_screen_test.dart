@@ -96,6 +96,32 @@ void main() {
     expect(find.text('No trips yet'), findsOneWidget);
   });
 
+  testWidgets('trip kebab opens actions for that trip', (tester) async {
+    final provider = TransitProvider(_FakeTransitService());
+    await provider.saveTripHistory(_sampleTrip);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: provider,
+        child: const MaterialApp(home: HistoryScreen()),
+      ),
+    );
+
+    await tester.tap(find.byTooltip('Trip options'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Central Philippine University → SM City Iloilo'),
+      findsOneWidget,
+    );
+    expect(find.text('Go again'), findsNWidgets(2));
+    expect(find.text('Remove from history'), findsOneWidget);
+
+    await tester.tap(find.text('Remove from history'));
+    await tester.pumpAndSettle();
+    expect(find.text('No trips yet'), findsOneWidget);
+  });
+
   test('saved trips load from local storage', () async {
     final provider = TransitProvider(_FakeTransitService());
     await provider.saveTripHistory(_sampleTrip);

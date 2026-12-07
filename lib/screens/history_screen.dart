@@ -286,19 +286,11 @@ class _TripHistoryCard extends StatelessWidget {
               SizedBox(
                 width: 32,
                 height: 28,
-                child: PopupMenuButton<String>(
+                child: IconButton(
                   padding: EdgeInsets.zero,
                   tooltip: 'Trip options',
                   icon: const Icon(Icons.more_vert, size: 20),
-                  onSelected: (value) {
-                    if (value == 'remove') onRemove();
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(
-                      value: 'remove',
-                      child: Text('Remove from history'),
-                    ),
-                  ],
+                  onPressed: () => _showTripOptions(context),
                 ),
               ),
             ],
@@ -447,5 +439,115 @@ class _TripHistoryCard extends StatelessWidget {
       'Dec',
     ];
     return '${months[date.month - 1]} ${date.day}';
+  }
+
+  Future<void> _showTripOptions(BuildContext context) async {
+    final action = await showModalBottomSheet<_TripHistoryAction>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 34,
+                  height: 3,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF81858B),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Text(
+                  '${entry.originName} → ${entry.destinationName}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF17191C),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              _TripHistoryActionRow(
+                icon: Icons.replay,
+                label: 'Go again',
+                color: AppTheme.primary,
+                onTap: () =>
+                    Navigator.of(sheetContext).pop(_TripHistoryAction.goAgain),
+              ),
+              _TripHistoryActionRow(
+                icon: Icons.delete_outline,
+                label: 'Remove from history',
+                color: const Color(0xFFD32F2F),
+                onTap: () =>
+                    Navigator.of(sheetContext).pop(_TripHistoryAction.remove),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (!context.mounted || action == null) return;
+    switch (action) {
+      case _TripHistoryAction.goAgain:
+        onGoAgain();
+      case _TripHistoryAction.remove:
+        onRemove();
+    }
+  }
+}
+
+enum _TripHistoryAction { goAgain, remove }
+
+class _TripHistoryActionRow extends StatelessWidget {
+  const _TripHistoryActionRow({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: SizedBox(
+        height: 40,
+        child: Row(
+          children: [
+            const SizedBox(width: 8),
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: 12),
+            Text(
+              label,
+              style: TextStyle(
+                color: color,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
