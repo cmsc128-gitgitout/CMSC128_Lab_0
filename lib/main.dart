@@ -13,6 +13,7 @@ import 'screens/title_screen.dart';
 
 // providers and services imports
 import 'providers/transit_provider.dart';
+import 'providers/navigation_provider.dart';
 import 'services/transit_service.dart';
 // import 'models/boarding_point.dart'; //for test stops
 
@@ -102,10 +103,14 @@ void main() async {
 
 
   runApp(
-    // Makes TransitProvider available to the entire widget tree.
-    ChangeNotifierProvider(
-      // Creates the provider with TransitService and immediately loads transit data.
-      create: (_) => TransitProvider(TransitService())..load(),
+    MultiProvider(
+      providers: [
+        // Creates the provider with TransitService and immediately loads transit data.
+        ChangeNotifierProvider(
+          create: (_) => TransitProvider(TransitService())..load(),
+        ),
+        ChangeNotifierProvider(create: (_) => NavigationProvider()),
+      ],
       child: const TaraLargaApp(),
     ),
   );
