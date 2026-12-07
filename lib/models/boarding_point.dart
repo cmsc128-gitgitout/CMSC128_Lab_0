@@ -6,6 +6,7 @@ class BoardingPoint {
     required this.lat,
     required this.lng,
     this.isTerminal = false,
+    this.address,
   });
 
   final String id; // document id
@@ -13,6 +14,7 @@ class BoardingPoint {
   final double lat;
   final double lng;
   final bool isTerminal;
+  final String? address;
 
   factory BoardingPoint.fromMap(String id, Map<String, dynamic> map) {
     return BoardingPoint(
@@ -21,6 +23,7 @@ class BoardingPoint {
       lat: (map['lat'] as num).toDouble(),
       lng: (map['lng'] as num).toDouble(),
       isTerminal: map['is_terminal'] as bool? ?? false,
+      address: map['address'] as String?,
     );
   }
 
@@ -29,5 +32,6 @@ class BoardingPoint {
         'lat': lat,
         'lng': lng,
         'is_terminal': isTerminal,
+        if (address != null) 'address': address,
       };
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
@@ -12,8 +13,15 @@ import '../widgets/location_access_dialog.dart';
 import '../widgets/location_field.dart';
 import '../widgets/place_tile.dart';
 import '../widgets/search_section_label.dart';
+
+import '../widgets/error_state.dart';
+import '../widgets/location_timeout_dialog.dart';
+
 import 'choose_on_map_screen.dart';
 import 'route_results_screen.dart';
+
+// Test only: flutter run --dart-define=FORCE_GPS_TIMEOUT=true
+const _forceGpsTimeout = bool.fromEnvironment('FORCE_GPS_TIMEOUT');
 
 // Which of the two inputs the user is currently editing.
 enum _Field { origin, destination }
@@ -58,7 +66,10 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   // Text shown in the start field when the user's location is used
   static const _currentLocLabel = 'Your Location';
 
-  // Runs once when the screen opens.
+  // Id for the GPS start. It is not a real stop, so it gets its own id.
+  static const _gpsId = 'current_location';
+
+  // Runs once when the screen opens. 
   // Sets up the listeners that keep _active in sync with whichever field has focus.
   @override
   void initState() {
@@ -66,7 +77,10 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
     // Location on: start is prefilled.
     // Location off: start stays empty and shows its hint so the user picks a start themselves.
-    if (_locationEnabled) _originCtrl.text = _currentLocLabel;
+    if (_locationEnabled) {
+      _originCtrl.text = _currentLocLabel;
+      _fillCurrentLocation();
+    }
 
     _originFocus.addListener(() {
       if (!_originFocus.hasFocus) return;
@@ -105,7 +119,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         _locationEnabled = widget.locEnabled;
         if (_locationEnabled) {
           _setText(_originCtrl, _currentLocLabel);
-          _origin = null;
+          _fillCurrentLocation();
         }
       });
     }
@@ -182,7 +196,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     if (origin == null || destination == null) return;
 
     if (_sameStops) return; // the inline banner explains why
-
+    if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
+    
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) =>
@@ -256,16 +271,12 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
   // "Use my current location".
   Future<void> _useCurrentLocation() async {
-    // Location already on: just refill the start.
+    // Location already on: just refill the start with real coordinates.
     if (_locationEnabled) {
-      setState(() {
-        _setText(_originCtrl, _currentLocLabel);
-        _origin = null;
-      });
-      _focusNextEmpty(_Field.origin);
+      await _fillCurrentLocation();
       return;
     }
-
+    
     if (_locationDialogVisible || _locationRequestInProgress) return;
     _locationDialogVisible = true;
     try {
@@ -283,6 +294,54 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     }
   }
 
+  // Checks GPS can return a position within 10 s before filling "Your Location".
+  Future<void> _fillCurrentLocation() async {
+    try {
+      if (_forceGpsTimeout) throw TimeoutException('forced for testing');
+      
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 10),
+        ),
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _setText(_originCtrl, _currentLocLabel);
+        _origin = BoardingPoint(
+          id: _gpsId,
+          name: _currentLocLabel,
+          lat: pos.latitude,
+          lng: pos.longitude,
+        );
+      });
+
+      // Opens the results when the destination is already picked.
+      _focusNextEmpty(_Field.origin);
+
+    } catch (_) {
+      // Timeout, permission denied or location services off.
+      if (!mounted) return;
+
+      if (_originCtrl.text == _currentLocLabel) {
+        setState(() {
+          _setText(_originCtrl, '');
+          _origin = null;
+        });
+      }
+
+      // The start field is left untouched, so it falls back to empty "Start location".
+      await showDialog<void>(
+        context: context,
+        builder: (_) => LocationTimeoutDialog(
+          onTryAgain: _fillCurrentLocation,
+          onChooseOnMap: () => _originFocus.requestFocus(),
+        ),
+      );
+    }
+  }
+
   Future<void> _requestLocationPermission() async {
     if (_locationRequestInProgress) return;
     _locationRequestInProgress = true;
@@ -292,12 +351,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
       switch (outcome) {
         case LocationAccessOutcome.granted:
-          setState(() {
-            _locationEnabled = true;
-            _setText(_originCtrl, _currentLocLabel);
-            _origin = null;
-          });
-          _focusNextEmpty(_Field.origin);
+          setState(() => _locationEnabled = true);
+          await _fillCurrentLocation();
           break;
         case LocationAccessOutcome.servicesDisabled:
           ScaffoldMessenger.of(context).showSnackBar(
@@ -399,17 +454,6 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     if (transit.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (transit.error != null) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(transit.error!, textAlign: TextAlign.center),
-            TextButton(onPressed: transit.load, child: const Text('Try again')),
-          ],
-        ),
-      );
-    }
 
     final isTyping = _query.isNotEmpty;
     final stops = isTyping ? _search(transit, _query) : _recents(transit);
@@ -473,7 +517,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
             onTap: _useCurrentLocation,
           ),
 
-        if (stops.isEmpty)
+        if (transit.error != null)
+          ErrorState(title: 'Couldn’t load places', onRetry: transit.load)
+        else if (stops.isEmpty)
           (isTyping
               ? const _NoResults(
                   asset: 'assets/images/mascot_no_results.png',
@@ -633,7 +679,7 @@ class _NoResults extends StatelessWidget {
           Image.asset(
             asset,
             width: 200,
-            errorBuilder: (_, __, ___) => const Icon(
+            errorBuilder: (_, _, _) => const Icon(
               Icons.search_off,
               size: 72,
               color: AppTheme.mutedText,
