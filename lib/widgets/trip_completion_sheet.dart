@@ -10,12 +10,18 @@ class TripCompletionSheet extends StatelessWidget {
     required this.distanceKm,
     required this.fare,
     required this.onBackToHome,
+    this.title = 'Trip complete',
+    this.subtitle = 'Saved to your trip history',
+    this.mascotAsset = 'assets/images/mascot.png',
   });
 
   final int durationMinutes;
   final double distanceKm;
   final double fare;
   final VoidCallback onBackToHome;
+  final String title;
+  final String subtitle;
+  final String mascotAsset;
 
   String _formatFare(double value) =>
       '₱${value.toStringAsFixed(value % 1 == 0 ? 0 : 2)}';
@@ -64,15 +70,15 @@ class TripCompletionSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Image.asset(
-              'assets/images/mascot.png',
+              mascotAsset,
               width: 76,
               height: 66,
               fit: BoxFit.contain,
               semanticLabel: 'Tara Larga mascot',
             ),
             const SizedBox(height: 6),
-            const Text(
-              'Trip complete',
+            Text(
+              title,
               style: TextStyle(
                 color: Color(0xFF101828),
                 fontSize: 15,
@@ -80,8 +86,8 @@ class TripCompletionSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 2),
-            const Text(
-              'Saved to your trip history',
+            Text(
+              subtitle,
               style: TextStyle(color: Color(0xFF667085), fontSize: 12),
             ),
             const SizedBox(height: 14),
@@ -107,9 +113,16 @@ class TripCompletionSheet extends StatelessWidget {
 }
 
 class TripArrivalBanner extends StatelessWidget {
-  const TripArrivalBanner({super.key, required this.destination});
+  const TripArrivalBanner({
+    super.key,
+    required this.destination,
+    this.title = "You've arrived!",
+    this.iconColor = const Color(0xFF1261A6),
+  });
 
   final String destination;
+  final String title;
+  final Color iconColor;
 
   @override
   Widget build(BuildContext context) {
@@ -130,10 +143,10 @@ class TripArrivalBanner extends StatelessWidget {
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(7),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.location_on_outlined,
                 size: 22,
-                color: Color(0xFF1261A6),
+                color: iconColor,
               ),
             ),
             const SizedBox(width: 9),
@@ -141,8 +154,8 @@ class TripArrivalBanner extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    "You've arrived!",
+                  Text(
+                    title,
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 14,

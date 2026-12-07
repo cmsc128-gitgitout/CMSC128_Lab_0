@@ -60,4 +60,53 @@ void main() {
     await tester.tap(find.widgetWithText(TripPrimaryButton, 'Back to home'));
     expect(returnedHome, isTrue);
   });
+
+  testWidgets('shows cancelled trip copy and the sad mascot', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              TripArrivalBanner(
+                destination: 'Jaro Cathedral',
+                title: 'Trip ended early',
+                iconColor: Color(0xFFFF9800),
+              ),
+              Expanded(
+                child: SizedBox(
+                  height: 420,
+                  child: TripCompletionSheet(
+                    durationMinutes: 15,
+                    distanceKm: 6.2,
+                    fare: 17,
+                    title: 'Trip cancelled',
+                    subtitle: 'You ended this trip before arriving',
+                    mascotAsset: 'assets/images/mascot_sad.png',
+                    onBackToHome: _noOp,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Trip ended early'), findsOneWidget);
+    expect(find.text('Trip cancelled'), findsOneWidget);
+    expect(find.text('You ended this trip before arriving'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Image &&
+            widget.image is AssetImage &&
+            (widget.image as AssetImage).assetName ==
+                'assets/images/mascot_sad.png',
+      ),
+      findsOneWidget,
+    );
+  });
 }
+
+void _noOp() {}
