@@ -356,12 +356,39 @@ class _TripHeader extends StatelessWidget {
                 ],
               ),
             ),
-            IconButton(
-              tooltip: 'Swap start and destination',
-              icon: const Icon(Icons.swap_vert),
-              onPressed: onSwap,
-            ),
+            const SizedBox(width: 8),
+            _SwapButton(onTap: onSwap),
+            const SizedBox(width: 12),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+// Round swap button, styled like the one on the Plan your trip screen.
+class _SwapButton extends StatelessWidget {
+  const _SwapButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Swap start and destination',
+      child: Material(
+        color: Colors.white,
+        shape: const CircleBorder(
+          side: BorderSide(color: Color(0xFFD5E3F0)),
+        ),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: const SizedBox(
+            width: 40,
+            height: 40,
+            child: Icon(Icons.swap_vert, size: 20, color: Color(0xFF1261A6)),
+          ),
         ),
       ),
     );
