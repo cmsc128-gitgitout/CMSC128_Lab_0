@@ -45,7 +45,6 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       widget.locationPermissionService ?? LocationPermissionService();
   bool _locationDialogVisible = false;
   bool _locationRequestInProgress = false;
-  bool _settingsOpened = false;
 
   // The field the list below belongs to; follows focus
   _Field _active = _Field.destination;
@@ -267,11 +266,6 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       return;
     }
 
-    if (_settingsOpened) {
-      await _requestLocationPermission();
-      return;
-    }
-
     if (_locationDialogVisible || _locationRequestInProgress) return;
     _locationDialogVisible = true;
     try {
@@ -280,7 +274,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         barrierDismissible: false,
         builder: (_) => LocationAccessDialog(
           isLocationServicesOff: true,
-          onAllow: _openAppSettings,
+          actionLabel: 'Allow location access',
+          onAllow: _requestLocationPermission,
         ),
       );
     } finally {
@@ -305,12 +300,19 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           _focusNextEmpty(_Field.origin);
           break;
         case LocationAccessOutcome.servicesDisabled:
-          await showDialog<void>(
-            context: context,
-            barrierDismissible: false,
-            builder: (_) => LocationAccessDialog(
-              isLocationServicesOff: true,
-              onAllow: _openAppSettings,
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                kIsWeb
+                    ? 'Location services are turned off. Enable location in your browser settings.'
+                    : 'Location services are turned off. Enable them to use location.',
+              ),
+              action: kIsWeb
+                  ? null
+                  : SnackBarAction(
+                      label: 'Settings',
+                      onPressed: _openLocationSettings,
+                    ),
             ),
           );
           break;
@@ -356,24 +358,23 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     }
   }
 
-  Future<void> _openAppSettings() async {
-    _settingsOpened = true;
+  Future<void> _openLocationSettings() async {
     if (kIsWeb) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Enable location access in your browser settings.'),
+          content: Text('Enable location in your browser settings.'),
         ),
       );
       return;
     }
 
     try {
-      final opened = await Geolocator.openAppSettings();
+      final opened = await Geolocator.openLocationSettings();
       if (!mounted || opened) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Could not open app settings. Enable location access manually.',
+            'Could not open location settings. Enable location services manually.',
           ),
         ),
       );
@@ -382,7 +383,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Could not open app settings: ${error.message ?? error.code}',
+            'Could not open location settings: ${error.message ?? error.code}',
           ),
         ),
       );
