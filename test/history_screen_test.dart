@@ -81,6 +81,10 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(
+      find.byKey(const ValueKey('history-stop-connector')),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Clear'));
     await tester.pumpAndSettle();

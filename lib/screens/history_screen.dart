@@ -282,23 +282,7 @@ class _TripHistoryCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Column(
-                  children: [
-                    _stopRow(
-                      icon: Icons.circle,
-                      color: AppTheme.primary,
-                      name: entry.originName,
-                    ),
-                    const SizedBox(height: 8),
-                    _stopRow(
-                      icon: Icons.location_on_outlined,
-                      color: AppTheme.destination,
-                      name: entry.destinationName,
-                    ),
-                  ],
-                ),
-              ),
+              Expanded(child: _tripStops()),
               SizedBox(
                 width: 32,
                 height: 28,
@@ -364,24 +348,68 @@ class _TripHistoryCard extends StatelessWidget {
     );
   }
 
-  Widget _stopRow({
-    required IconData icon,
-    required Color color,
-    required String name,
-  }) {
+  Widget _tripStops() {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(width: 24, child: Icon(icon, size: 16, color: color)),
+        SizedBox(
+          width: 24,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.circle, size: 16, color: AppTheme.primary),
+              const SizedBox(height: 3),
+              SizedBox(
+                key: const ValueKey('history-stop-connector'),
+                width: 2,
+                height: 8,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: List.generate(
+                    3,
+                    (_) => const SizedBox(
+                      width: 2,
+                      height: 2,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Color(0xFF98A2B3),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 3),
+              const Icon(
+                Icons.location_on_outlined,
+                size: 16,
+                color: AppTheme.destination,
+              ),
+            ],
+          ),
+        ),
         const SizedBox(width: 6),
         Expanded(
-          child: Text(
-            name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 13, height: 1.3),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _stopName(entry.originName),
+              const SizedBox(height: 9),
+              _stopName(entry.destinationName),
+            ],
           ),
         ),
       ],
+    );
+  }
+
+  Widget _stopName(String name) {
+    return Text(
+      name,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(fontSize: 13, height: 1.3),
     );
   }
 
