@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:geolocator/geolocator.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -7,8 +9,15 @@ import '../providers/transit_provider.dart';
 import '../widgets/location_field.dart';
 import '../widgets/place_tile.dart';
 import '../widgets/search_section_label.dart';
+
+import '../widgets/error_state.dart';
+import '../widgets/location_timeout_dialog.dart';
+
 import 'choose_on_map_screen.dart';
 import 'route_results_screen.dart';
+
+// Test only: flutter run --dart-define=FORCE_GPS_TIMEOUT=true
+const _forceGpsTimeout = bool.fromEnvironment('FORCE_GPS_TIMEOUT');
 
 // Which of the two inputs the user is currently editing.
 enum _Field { origin, destination }
@@ -218,17 +227,45 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
   // "Use my current location".
   void _useCurrentLocation() {
-    // Location already on: just refill the start.
     if (widget.locEnabled) {
-      setState(() {
-        _setText(_originCtrl, _currentLocLabel);
-        _origin = null;
-      });
-      _focusNextEmpty(_Field.origin);
+      _fillCurrentLocation();
       return;
     }
     // TODO(feat/user-location): show LocationAccessDialog, request access through
     // LocationPermissionService, then fill the start with _currentLocLabel.
+  }
+
+  // Checks GPS can return a position within 10 s before filling "Your Location".
+  Future<void> _fillCurrentLocation() async {
+    try {
+      if (_forceGpsTimeout) throw TimeoutException('forced for testing');
+      await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 10),
+        ),
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _setText(_originCtrl, _currentLocLabel);
+        _origin = null;
+      });
+
+      _focusNextEmpty(_Field.origin);
+
+    } on TimeoutException {
+      if (!mounted) return;
+
+      // The start field is left untouched, so it falls back to empty "Start location".
+      await showDialog<void>(
+        context: context,
+        builder: (_) => LocationTimeoutDialog(
+          onTryAgain: _fillCurrentLocation,
+          onChooseOnMap: () => _originFocus.requestFocus(),
+        ),
+      );
+    }
   }
 
   // Container below the fields:
@@ -239,17 +276,6 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     // Both states reuse the provider's own flags and retry.
     if (transit.isLoading) {
       return const Center(child: CircularProgressIndicator());
-    }
-    if (transit.error != null) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(transit.error!, textAlign: TextAlign.center),
-            TextButton(onPressed: transit.load, child: const Text('Try again')),
-          ],
-        ),
-      );
     }
 
     final isTyping = _query.isNotEmpty;
@@ -300,7 +326,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
             onTap: _useCurrentLocation,
           ),
 
-        if (stops.isEmpty)
+        if (transit.error != null)
+          ErrorState(title: 'Couldn’t load places', onRetry: transit.load)
+        else if (stops.isEmpty)
           (isTyping
               ? const _NoResults(
                   asset: 'assets/images/mascot_no_results.png',
@@ -457,7 +485,7 @@ class _NoResults extends StatelessWidget {
           Image.asset(
             asset,
             width: 200,
-            errorBuilder: (_, __, ___) => const Icon(
+            errorBuilder: (_, _, _) => const Icon(
               Icons.search_off,
               size: 72,
               color: AppTheme.mutedText,
