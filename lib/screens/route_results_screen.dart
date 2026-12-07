@@ -273,7 +273,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                   (_isNavigating
                       ? 0.48
                       : _tripCompleted
-                      ? 0.45
+                      ? 0.4
                       : 0.52),
               child: _isNavigating
                   ? LiveNavigationSheet(
