@@ -16,7 +16,9 @@ class RouteCard extends StatefulWidget {
     this.regularFare,
     this.discountedFare,
     this.dropOffs = const [],
-    this.onViewMap,
+    this.isReturning = false,
+    this.hasReturning = true,
+    this.onDirectionChanged,
     this.onMapTap,
     this.initiallyExpanded = false,
     this.routePath = const [],
@@ -40,7 +42,9 @@ class RouteCard extends StatefulWidget {
   final double? startLng;
   final double? endLat;
   final double? endLng;
-  final VoidCallback? onViewMap;
+  final bool isReturning; // which direction the card is showing
+  final bool hasReturning; // false = no returning route, button disabled
+  final ValueChanged<bool>? onDirectionChanged; // true = returning
   final VoidCallback? onMapTap;
   final bool initiallyExpanded;
   final List<List<double>> routePath;
@@ -76,6 +80,12 @@ class _RouteCardState extends State<RouteCard> {
     return '₱${fare.toStringAsFixed(fare % 1 == 0 ? 0 : 2)}';
   }
 
+  @override
+  void didUpdateWidget(covariant RouteCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isReturning != widget.isReturning) _showAllStops = false;
+  }
+
   // The map only. RouteMiniMap handles its own size and rounded corners.
   Widget _buildMap() {
     if (!_hasMap) return const SizedBox.shrink();
@@ -102,66 +112,95 @@ class _RouteCardState extends State<RouteCard> {
       ),
     );
   }
-  
-Widget _buildDetails() {
-  const previewCount = 2;
-  final all = widget.dropOffs;
-  final shown = _showAllStops ? all : all.take(previewCount).toList();
-  final extra = all.length - previewCount;
 
-  return Padding(
-    padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'COMMON STOPS',
-          style: TextStyle(
-            color: Color(0xFF667085),
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.4,
-          ),
-        ),
-        const SizedBox(height: 6),
-        for (final name in shown)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Text(name, style: const TextStyle(fontSize: 13)),
-          ),
-        if (extra > 0)
-          InkWell(
-            borderRadius: BorderRadius.circular(6),
-            onTap: () => setState(() => _showAllStops = !_showAllStops),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    _showAllStops ? 'Show less' : '+ $extra more',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF1261A6),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  Icon(
-                    _showAllStops
-                        ? Icons.keyboard_arrow_up
-                        : Icons.keyboard_arrow_down,
-                    size: 16,
-                    color: const Color(0xFF1261A6),
-                  ),
-                ],
-              ),
+  Widget _buildDetails() {
+    const previewCount = 2;
+    final all = widget.dropOffs;
+    final shown = _showAllStops ? all : all.take(previewCount).toList();
+    final extra = all.length - previewCount;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'COMMON STOPS',
+            style: TextStyle(
+              color: Color(0xFF667085),
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.4,
             ),
           ),
-      ],
-    ),
-  );
-}
+          const SizedBox(height: 6),
+          for (final name in shown)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(name, style: const TextStyle(fontSize: 13)),
+            ),
+          if (extra > 0)
+            InkWell(
+              borderRadius: BorderRadius.circular(6),
+              onTap: () => setState(() => _showAllStops = !_showAllStops),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _showAllStops ? 'Show less' : '+ $extra more',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF1261A6),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    Icon(
+                      _showAllStops
+                          ? Icons.keyboard_arrow_up
+                          : Icons.keyboard_arrow_down,
+                      size: 16,
+                      color: const Color(0xFF1261A6),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // One of the Going / Returning buttons
+  Widget _directionButton({
+    required String label,
+    required bool selected,
+    required VoidCallback? onTap,
+  }) {
+    return SizedBox(
+      height: 40,
+      child: selected
+          ? FilledButton(
+              onPressed: onTap,
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF1261A6),
+                shape: const StadiumBorder(),
+              ),
+              child: Text(label),
+            )
+          : OutlinedButton(
+              onPressed: onTap,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF1261A6),
+                side: const BorderSide(color: Color(0xFF75A9D7)),
+                shape: const StadiumBorder(),
+              ),
+              child: Text(label),
+            ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -287,36 +326,23 @@ Widget _buildDetails() {
                       _buildMap(),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                        child: Row(
+                        child:Row(
                           children: [
                             Expanded(
-                              child: SizedBox(
-                                height: 40,
-                                child: OutlinedButton(
-                                  onPressed: widget.onViewMap,
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: const Color(0xFF1261A6),
-                                    side: const BorderSide(
-                                      color: Color(0xFF75A9D7),
-                                    ),
-                                    shape: const StadiumBorder(),
-                                  ),
-                                  child: const Text('Going'),
-                                ),
+                              child: _directionButton(
+                                label: 'Going',
+                                selected: !widget.isReturning,
+                                onTap: () => widget.onDirectionChanged?.call(false),
                               ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
-                              child: SizedBox(
-                                height: 40,
-                                child: FilledButton(
-                                  onPressed: widget.onViewMap,
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: const Color(0xFF1261A6),
-                                    shape: const StadiumBorder(),
-                                  ),
-                                  child: const Text('Returning'),
-                                ),
+                              child: _directionButton(
+                                label: 'Returning',
+                                selected: widget.isReturning,
+                                onTap: widget.hasReturning
+                                    ? () => widget.onDirectionChanged?.call(true)
+                                    : null,
                               ),
                             ),
                           ],
