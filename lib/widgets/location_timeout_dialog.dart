@@ -33,7 +33,7 @@ class LocationTimeoutDialog extends StatelessWidget {
                 'assets/images/mascot_sad.png',
                 width: 120,
                 fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Icon(
+                errorBuilder: (_, _, _) => const Icon(
                   Icons.sentiment_dissatisfied_outlined,
                   color: AppTheme.primary,
                   size: 48,

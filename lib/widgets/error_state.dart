@@ -29,7 +29,7 @@ class ErrorState extends StatelessWidget {
           Image.asset(
             asset,
             width: 200,
-            errorBuilder: (_, __, ___) => const Icon(
+            errorBuilder: (_, _, _) => const Icon(
               Icons.sentiment_dissatisfied_outlined,
               size: 72,
               color: AppTheme.mutedText,

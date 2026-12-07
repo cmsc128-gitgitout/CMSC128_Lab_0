@@ -485,7 +485,7 @@ class _NoResults extends StatelessWidget {
           Image.asset(
             asset,
             width: 200,
-            errorBuilder: (_, __, ___) => const Icon(
+            errorBuilder: (_, _, _) => const Icon(
               Icons.search_off,
               size: 72,
               color: AppTheme.mutedText,
