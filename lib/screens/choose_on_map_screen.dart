@@ -118,9 +118,12 @@ class _ChooseOnMapScreenState extends State<ChooseOnMapScreen> {
             zoom: 14,
             onMapCreated: (map) => _map = map,
             onMapLoaded: () {
-              _mapLoaded = true;
               _loadTimer?.cancel();
-              if (mounted && _mapFailed) setState(() => _mapFailed = false);
+              if (!mounted) return;
+              setState(() {
+                _mapLoaded = true;
+                _mapFailed = false;
+              });
             },
             // Only a failure before the first load counts. Later tile hiccups are ignored.
             onMapLoadError: () {
@@ -184,6 +187,7 @@ class _ChooseOnMapScreenState extends State<ChooseOnMapScreen> {
               isStart: isStart,
               confirmLabel: isStart ? 'Confirm start location' : 'Confirm destination',
               loading: _loading,
+              enabled: _mapLoaded && !_mapFailed,
               onConfirm: _confirm,
             ),
           ),
