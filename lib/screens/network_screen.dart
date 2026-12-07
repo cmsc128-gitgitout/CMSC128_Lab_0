@@ -256,7 +256,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
       if (stop != null) stopPath.add([stop.lng, stop.lat]);
     }
     final routePath = r.path.length >= 2 ? r.path : stopPath;
-
+    final regular = r.minFare > 0 ? r.minFare : null;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: RouteCard(
@@ -267,8 +267,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
         title: r.name,
         via: '', // no "via" field in the data yet -> e.g. 'CPU Jeep'
         travelTime: '', // no travel time in the data yet -> e.g. '~35 min'
-        // Fares stay null (shows "TBD") until fare_rules arrive (sprint 2):
-        // discountedFare: ..., regularFare: ...,
+        regularFare: regular,
         dropOffs: r.stopIds.skip(1).map<String>(provider.stopName).toList(),
         routePath: routePath,
         routeColor: colorHex,
