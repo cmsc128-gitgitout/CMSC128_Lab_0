@@ -492,11 +492,11 @@ class IloiloMapState extends State<IloiloMap> {
         await map.setBounds(
           CameraBoundsOptions(
             bounds: CoordinateBounds(
-              southwest: Point(coordinates: Position(122.47, 10.64)),
-              northeast: Point(coordinates: Position(122.62, 10.78)),
+              southwest: Point(coordinates: Position(122.15, 10.60)),
+              northeast: Point(coordinates: Position(122.65, 10.82)),
               infiniteBounds: false,
             ),
-            minZoom: 11,
+            minZoom: 10, 
             maxZoom: 18,
           ),
         );
