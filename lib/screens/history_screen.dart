@@ -37,10 +37,19 @@ class HistoryScreen extends StatelessWidget {
         title: const Text('History'),
         actions: [
           if (trips.isNotEmpty)
-            TextButton(
-              onPressed: () => _clearHistory(context, transit),
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
-              child: const Text('Clear'),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: TextButton(
+                onPressed: () => _clearHistory(context, transit),
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  textStyle: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                child: const Text('Clear'),
+              ),
             ),
         ],
       ),
@@ -133,17 +142,17 @@ class HistoryScreen extends StatelessWidget {
   ) {
     final groups = _groupTrips(trips, DateTime.now());
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
       children: [
         for (final group in groups.entries) ...[
           Padding(
-            padding: const EdgeInsets.only(top: 6, bottom: 8),
+            padding: const EdgeInsets.only(top: 4, bottom: 8),
             child: Text(
               group.key,
               style: const TextStyle(
-                fontSize: 9,
+                fontSize: 10,
                 fontWeight: FontWeight.w600,
-                letterSpacing: 0.6,
+                letterSpacing: 0.8,
                 color: Color(0xFF667085),
               ),
             ),
@@ -255,7 +264,7 @@ class _TripHistoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+      padding: const EdgeInsets.fromLTRB(12, 10, 6, 12),
       decoration: BoxDecoration(
         color: Colors.white,
         border: Border.all(color: const Color(0xFFE0E5EA)),
@@ -291,12 +300,12 @@ class _TripHistoryCard extends StatelessWidget {
                 ),
               ),
               SizedBox(
-                width: 28,
-                height: 26,
+                width: 32,
+                height: 28,
                 child: PopupMenuButton<String>(
                   padding: EdgeInsets.zero,
                   tooltip: 'Trip options',
-                  icon: const Icon(Icons.more_vert, size: 18),
+                  icon: const Icon(Icons.more_vert, size: 20),
                   onSelected: (value) {
                     if (value == 'remove') onRemove();
                   },
@@ -321,12 +330,12 @@ class _TripHistoryCard extends StatelessWidget {
                       '${entry.modeName} · ${entry.durationMinutes} min · ${_formatFare(entry.fare)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 10, height: 1.3),
+                      style: const TextStyle(fontSize: 11, height: 1.3),
                     ),
                     Text(
                       _formatDateTime(entry.createdAt),
                       style: const TextStyle(
-                        fontSize: 9,
+                        fontSize: 10,
                         color: Color(0xFF667085),
                       ),
                     ),
@@ -335,16 +344,16 @@ class _TripHistoryCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               SizedBox(
-                height: 30,
+                height: 28,
                 child: FilledButton.icon(
                   onPressed: onGoAgain,
-                  icon: const Icon(Icons.replay, size: 13),
+                  icon: const Icon(Icons.replay, size: 14),
                   label: const Text('Go again'),
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFFDCEBFA),
                     foregroundColor: AppTheme.primary,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    textStyle: const TextStyle(fontSize: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    textStyle: const TextStyle(fontSize: 12),
                   ),
                 ),
               ),
@@ -362,14 +371,14 @@ class _TripHistoryCard extends StatelessWidget {
   }) {
     return Row(
       children: [
-        SizedBox(width: 20, child: Icon(icon, size: 14, color: color)),
-        const SizedBox(width: 4),
+        SizedBox(width: 24, child: Icon(icon, size: 16, color: color)),
+        const SizedBox(width: 6),
         Expanded(
           child: Text(
             name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11, height: 1.3),
+            style: const TextStyle(fontSize: 13, height: 1.3),
           ),
         ),
       ],
