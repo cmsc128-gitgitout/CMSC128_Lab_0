@@ -48,6 +48,8 @@ class IloiloMap extends StatefulWidget {
     this.cameraPadding = EdgeInsets.zero,
     this.zoom = 12,
     this.onMapCreated,
+    this.onMapLoaded,
+    this.onMapLoadError,
   });
 
   final List<TransitRoute> routes; // old behaviour (Network screen)
@@ -58,6 +60,8 @@ class IloiloMap extends StatefulWidget {
   final EdgeInsets cameraPadding; // keeps the fit clear of the header / sheet
   final double zoom;
   final void Function(MapboxMap map)? onMapCreated;
+  final VoidCallback? onMapLoaded;
+  final VoidCallback? onMapLoadError;
 
   @override
   State<IloiloMap> createState() => IloiloMapState();
@@ -497,6 +501,9 @@ class IloiloMapState extends State<IloiloMap> {
         _styleLoaded = true;
         _scheduleDraw(fit: widget.highlight != null || widget.lines.isNotEmpty);
       },
+
+      onMapLoadedListener: (_) => widget.onMapLoaded?.call(),
+      onMapLoadErrorListener: (_) => widget.onMapLoadError?.call(),
     );
   }
 }
