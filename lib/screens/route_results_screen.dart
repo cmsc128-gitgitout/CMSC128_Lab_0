@@ -4,6 +4,12 @@ import 'package:provider/provider.dart';
 import '../models/boarding_point.dart';
 import '../models/trip_option.dart';
 import '../providers/transit_provider.dart';
+
+// for live nav imports
+import '../providers/navigation_provider.dart';
+import '../services/location_permission_service.dart';
+import '../utils/live_nav_data_builder.dart';
+
 import '../utils/app_theme.dart';
 import '../widgets/iloilo_map.dart';
 import '../widgets/live_navigation_banner.dart';
@@ -35,14 +41,13 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
   static const _startHex = '#1261A6';
   static const _endHex = '#D32F2F';
   static const _walkHex = '#667085';
+  static const _passedHex = '#B0B7C3'; // grey for the part already traveled
 
   late BoardingPoint _origin;
   late BoardingPoint _destination;
 
   List<TripOption> _options = const [];
   TripOption? _selectedOption;
-  bool _isNavigating = false;
-  int _navigationStep = 0;
 
   // Student / Senior / PWD toggle
   bool _discounted = false;
@@ -160,31 +165,51 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
     });
   }
 
-  void _startNavigation() {
-    setState(() {
-      _isNavigating = true;
-      _navigationStep = 0;
-    });
+  Future<void> _startNavigation() async {
+    final option = _selectedOption;
+    if (option == null) return;
+    final outcome = await context.read<NavigationProvider>().startNavigation(
+      option,
+    );
+    if (!mounted || outcome == LocationAccessOutcome.granted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(_permissionMessage(outcome))));
   }
 
-  void _advanceNavigationStep() {
-    setState(() {
-      if (_navigationStep < 2) _navigationStep++;
-    });
-  }
+  void _endNavigation() => context.read<NavigationProvider>().stopNavigation();
 
-  void _cancelNavigation() {
-    setState(() {
-      _isNavigating = false;
-      _navigationStep = 0;
-    });
-  }
+  String _permissionMessage(LocationAccessOutcome outcome) => switch (outcome) {
+    LocationAccessOutcome.servicesDisabled =>
+      'Turn on location services to start navigation.',
+    LocationAccessOutcome.denied => 'Location permission was denied.',
+    LocationAccessOutcome.deniedForever =>
+      'Location access is blocked. Enable it in settings.',
+    _ => 'Could not start navigation. Try again.',
+  };
 
-  void _finishNavigation() {
-    setState(() {
-      _isNavigating = false;
-      _navigationStep = 0;
-    });
+  // Past legs and the traveled part of the current leg go grey.
+  List<MapLine> _navigationLines(
+    NavigationProvider nav,
+    TripOption trip,
+    String hex,
+  ) {
+    final split = nav.currentSplitPath;
+    final current = nav.currentLegIndex;
+    final lines = <MapLine>[];
+    for (var i = 0; i < trip.legs.length; i++) {
+      final leg = trip.legs[i];
+      final color = leg.isWalk ? _walkHex : hex;
+      if (i < current) {
+        lines.add(MapLine(coordinates: leg.path, colorHex: _passedHex, dashed: leg.isWalk));
+      } else if (i == current && split != null) {
+        lines.add(MapLine(coordinates: split.traveledCoordinates, colorHex: _passedHex, dashed: leg.isWalk));
+        lines.add(MapLine(coordinates: split.remainingCoordinates, colorHex: color, dashed: leg.isWalk));
+      } else {
+        lines.add(MapLine(coordinates: leg.path, colorHex: color, dashed: leg.isWalk));
+      }
+    }
+    return lines;
   }
 
   @override
@@ -192,112 +217,123 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
     final size = MediaQuery.of(context).size;
     final topInset = MediaQuery.of(context).padding.top;
     final selectedOption = _selectedOption;
-    final navigationData = switch (_navigationStep) {
-      0 => LiveNavigationMockData.walking,
-      1 => LiveNavigationMockData.transit,
-      _ => LiveNavigationMockData.finalWalking,
-    };
+    final nav = context.watch<NavigationProvider>();
+    final navTrip = nav.activeTrip;
+    final isNavigating = navTrip != null;
+    final navigationData = navTrip == null
+        ? null
+        : buildLiveNavigationData(
+            trip: navTrip,
+            legIndex: nav.currentLegIndex,
+            progress: nav.remainingProgress,
+            nextStop: nav.nextStop,
+            gpsError: nav.gpsErrorMessage,
+          );
 
-    return Scaffold(
-      body: Stack(
-        children: [
-          // Map: draws all options until one is selected.
-          Positioned.fill(
-            child: IloiloMap(
-              lines: _lines,
-              markers: _markers,
-              // Keep the trips inside the part of the map the UI does not cover.
-              cameraPadding: EdgeInsets.fromLTRB(
-                40,
-                topInset + 120,
-                40,
-                size.height * 0.6,
+    return PopScope(
+      canPop: !isNavigating,   // false while a trip is running
+      child: Scaffold(
+        body: Stack(
+          children: [
+            // Map: draws all options until one is selected.
+            Positioned.fill(
+              child: IloiloMap(
+                lines: navTrip != null
+                    ? _navigationLines(nav, navTrip, _hexFor(navTrip))
+                    : _lines,
+                markers: _markers,
+                showLocationPuck: isNavigating,
+                fitOnChange: !isNavigating,
+                // Keep the trips inside the part of the map the UI does not cover.
+                cameraPadding: EdgeInsets.fromLTRB(
+                  40,
+                  topInset + 120,
+                  40,
+                  size.height * 0.6,
+                ),
               ),
             ),
-          ),
 
-          if (selectedOption == null)
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: _TripHeader(
-                    origin: _origin.name,
-                    destination: _destination.name,
-                    onBack: () => Navigator.of(context).maybePop(),
-                    onSwap: _swap,
+            if (selectedOption == null)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: _TripHeader(
+                      origin: _origin.name,
+                      destination: _destination.name,
+                      onBack: () => Navigator.of(context).maybePop(),
+                      onSwap: _swap,
+                    ),
+                  ),
+                ),
+              )
+            else if (navigationData != null)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: LiveNavigationBanner(data: navigationData),
+              )
+            else
+              Positioned(
+                top: topInset + 16,
+                left: 16,
+                child: Material(
+                  color: const Color(0xFF1261A6),
+                  elevation: 5,
+                  shape: const CircleBorder(),
+                  child: IconButton(
+                    tooltip: 'Back to suggested routes',
+                    onPressed: _showSuggestedRoutes,
+                    icon: const Icon(Icons.arrow_back, color: Colors.white),
                   ),
                 ),
               ),
-            )
-          else if (_isNavigating)
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: LiveNavigationBanner(data: navigationData),
-            )
-          else
-            Positioned(
-              top: topInset + 16,
-              left: 16,
-              child: Material(
-                color: const Color(0xFF1261A6),
-                elevation: 5,
-                shape: const CircleBorder(),
-                child: IconButton(
-                  tooltip: 'Back to suggested routes',
-                  onPressed: _showSuggestedRoutes,
-                  icon: const Icon(Icons.arrow_back, color: Colors.white),
+
+            if (_options.isEmpty)
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: _NoRouteCard(
+                  origin: _origin.name,
+                  destination: _destination.name,
+                ),
+              )
+            else if (selectedOption != null)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: size.height * (isNavigating ? 0.48 : 0.52),
+                child: navigationData != null
+                    ? LiveNavigationSheet(
+                        data: navigationData,
+                        onCancel: _endNavigation,
+                        onFinish: _endNavigation,
+                      )
+                    : RouteDetailsSheet(
+                        option: selectedOption,
+                        label: tripLabel(_options.indexOf(selectedOption)),
+                        color: colorFromHex(_hexFor(selectedOption)),
+                        discounted: _discounted,
+                        onStart: _startNavigation,
+                      ),
+              )
+            else
+              Positioned.fill(
+                child: SuggestedRoutesSheet(
+                  key: ObjectKey(_options),
+                  options: _options,
+                  onSelected: _selectOption,
+                  discounted: _discounted,
+                  onDiscountedChanged: _setDiscounted,
                 ),
               ),
-            ),
-
-          if (_options.isEmpty)
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: _NoRouteCard(
-                origin: _origin.name,
-                destination: _destination.name,
-              ),
-            )
-          else if (selectedOption != null)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: size.height * (_isNavigating ? 0.48 : 0.52),
-              child: _isNavigating
-                  ? LiveNavigationSheet(
-                      data: navigationData,
-                      onCancel: _cancelNavigation,
-                      onFinish: _finishNavigation,
-                      onNextStep: _navigationStep < 2
-                          ? _advanceNavigationStep
-                          : null,
-                    )
-                  : RouteDetailsSheet(
-                      option: selectedOption,
-                      label: tripLabel(_options.indexOf(selectedOption)),
-                      color: colorFromHex(_hexFor(selectedOption)),
-                      discounted: _discounted,
-                      onStart: _startNavigation,
-                    ),
-            )
-          else
-            Positioned.fill(
-              child: SuggestedRoutesSheet(
-                key: ObjectKey(_options),
-                options: _options,
-                onSelected: _selectOption,
-                discounted: _discounted,
-                onDiscountedChanged: _setDiscounted,
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
