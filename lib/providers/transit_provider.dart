@@ -242,6 +242,22 @@ class TransitProvider extends ChangeNotifier {
         modeName: modeName,
       );
     }
+
+  // One route as a single-ride trip (first stop to last stop), or null if
+  // the route has no usable stops.
+  TripOption? tripForRoute(TransitRoute route) {
+    final stops = stopsForRoute(route);
+    if (stops.length < 2) return null;
+    final trips = findTrips(
+      origin: stops.first,
+      destination: stops.last,
+      routes: [route],
+      stopById: stopById,
+      modeName: modeName,
+    );
+    return trips.isEmpty ? null : trips.first;
+  }
+
   // all boarding points so the planner can look for stops near a map point
   List<BoardingPoint> get allStops => _points.values.toList();
 
