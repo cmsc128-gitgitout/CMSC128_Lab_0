@@ -41,6 +41,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
   TripOption? _selectedOption;
   bool _isNavigating = false;
   bool _tripCompleted = false;
+  bool _tripCancelled = false;
   int _navigationStep = 0;
 
   // Student / Senior / PWD toggle
@@ -154,6 +155,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
     setState(() {
       _isNavigating = true;
       _tripCompleted = false;
+      _tripCancelled = false;
       _navigationStep = 0;
     });
   }
@@ -168,6 +170,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
     setState(() {
       _isNavigating = false;
       _tripCompleted = false;
+      _tripCancelled = true;
       _navigationStep = 0;
     });
   }
@@ -176,6 +179,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
     setState(() {
       _isNavigating = false;
       _tripCompleted = true;
+      _tripCancelled = false;
     });
   }
 
@@ -225,12 +229,18 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                 ),
               ),
             )
-          else if (_tripCompleted)
+          else if (_tripCompleted || _tripCancelled)
             Positioned(
               top: 0,
               left: 0,
               right: 0,
-              child: TripArrivalBanner(destination: _destination.name),
+              child: TripArrivalBanner(
+                destination: _destination.name,
+                title: _tripCancelled ? 'Trip ended early' : "You've arrived!",
+                iconColor: _tripCancelled
+                    ? const Color(0xFFFF9800)
+                    : const Color(0xFF1261A6),
+              ),
             )
           else if (_isNavigating)
             Positioned(
@@ -272,7 +282,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                   size.height *
                   (_isNavigating
                       ? 0.48
-                      : _tripCompleted
+                      : _tripCompleted || _tripCancelled
                       ? 0.35
                       : 0.52),
               child: _isNavigating
@@ -284,13 +294,22 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                           ? _advanceNavigationStep
                           : null,
                     )
-                  : _tripCompleted
+                  : _tripCompleted || _tripCancelled
                   ? TripCompletionSheet(
                       durationMinutes: selectedOption.durationMinutes,
                       distanceKm: selectedOption.distanceKm,
                       fare: _discounted
                           ? selectedOption.discountedFare
                           : selectedOption.fare,
+                      title: _tripCancelled
+                          ? 'Trip cancelled'
+                          : 'Trip complete',
+                      subtitle: _tripCancelled
+                          ? 'You ended this trip before arriving'
+                          : 'Saved to your trip history',
+                      mascotAsset: _tripCancelled
+                          ? 'assets/images/mascot_sad.png'
+                          : 'assets/images/mascot.png',
                       onBackToHome: () =>
                           Navigator.of(context)
                               .popUntil((route) => route.isFirst),
