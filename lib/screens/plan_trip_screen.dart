@@ -7,6 +7,7 @@ import '../providers/transit_provider.dart';
 import '../widgets/location_field.dart';
 import '../widgets/place_tile.dart';
 import '../widgets/search_section_label.dart';
+import '../widgets/error_state.dart';
 import 'choose_on_map_screen.dart';
 import 'route_results_screen.dart';
 
@@ -240,17 +241,6 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     if (transit.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (transit.error != null) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(transit.error!, textAlign: TextAlign.center),
-            TextButton(onPressed: transit.load, child: const Text('Try again')),
-          ],
-        ),
-      );
-    }
 
     final isTyping = _query.isNotEmpty;
     final stops = isTyping ? _search(transit, _query) : _recents(transit);
@@ -300,7 +290,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
             onTap: _useCurrentLocation,
           ),
 
-        if (stops.isEmpty)
+        if (transit.error != null)
+          ErrorState(title: 'Couldn’t load places', onRetry: transit.load)
+        else if (stops.isEmpty)
           (isTyping
               ? const _NoResults(
                   asset: 'assets/images/mascot_no_results.png',
