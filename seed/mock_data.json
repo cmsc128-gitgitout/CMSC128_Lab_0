@@ -7,6 +7,8 @@
   "boarding_points": {
     "S01": {
       "name": "Tagbak Terminal",
+      "address": "Tagbak, Jaro, Iloilo City",
+      "schedule": "Daily • 5:30 AM - 10:00 PM",
       "lat": 10.762367932820773,
       "lng": 122.57778214831224,
       "is_terminal": true
@@ -51,6 +53,8 @@
 
     "S09": {
       "name": "Ungka Terminal",
+      "address": "Brgy. Camalig, Ungka I, Jaro, Iloilo City",
+      "schedule": "Daily • 6:00 AM - 10:00 PM",
       "lat": 10.746452399543857,
       "lng": 122.5389921789265,
       "is_terminal": true
@@ -124,7 +128,9 @@
       "is_terminal": false
     },
     "S22": {
-      "name": "Iloilo-Jorda Roro Port",
+      "name": "Iloilo-Jordan Roro Port",
+      "address": "Lapuz, Iloilo City, Iloilo",
+      "schedule": "Daily • 6:00 AM - 8:00 PM",
       "lat": 10.702311454762476,
       "lng": 122.57788056429901,
       "is_terminal": true
@@ -165,6 +171,8 @@
     },
     "S28": {
       "name": "Iloilo Ferry Terminal-Parola",
+      "address": "Fort San Pedro, Parola, Iloilo City",
+      "schedule": "Daily • 6:00 AM - 10:00 PM",
       "lat": 10.695897738056829,
       "lng": 122.5825744482621,
       "is_terminal": true
@@ -189,6 +197,8 @@
     },
     "S33": {
       "name": "Ceres Terminal, Northbound.",
+      "address": "MacArthur Drive, Jaro, Iloilo City",
+      "schedule": "Daily • 6:00 AM - 9:00 PM",
       "lat": 10.754346117918889,
       "lng": 122.57265215356094,
       "is_terminal": true
@@ -240,7 +250,7 @@
       "name": "SM Delgado",
       "lat": 10.698723482147534,
       "lng": 122.56715416651149,
-      "is_terminal": true
+      "is_terminal": false
     },
     "S42": {
       "name": "Gaisano ICC",
@@ -253,13 +263,13 @@
       "name": "Palladium (Megaworld ave.)",
       "lat": 10.720791333267215,
       "lng": 122.54908103528885,
-      "is_terminal": true
+      "is_terminal": false
     },
     "S45": {
       "name": "Carlo's bakeshop (Airport Spur Road)",
       "lat": 10.725012084397166,
       "lng": 122.54923428213526,
-      "is_terminal": true
+      "is_terminal": false
     },
     "S46": {
       "name": "Spousal of Mary and Joseph Parish Church",
