@@ -18,6 +18,7 @@ class NavigationInstructionList extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView(
       shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
       children: [
         for (final instruction in instructions)
@@ -159,6 +160,12 @@ class _WalkingInstructionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final color = instruction.isCurrent
+        ? const Color(0xFF2367FF)
+        : instruction.isPassed
+        ? const Color(0xFF98A2B3)
+        : const Color(0xFF101828);
+
     return Container(
       constraints: const BoxConstraints(minHeight: 50),
       padding: const EdgeInsets.symmetric(vertical: 7),
@@ -167,13 +174,7 @@ class _WalkingInstructionRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(
-            instruction.icon,
-            size: 18,
-            color: instruction.isArrival
-                ? const Color(0xFF2367FF)
-                : const Color(0xFF475467),
-          ),
+          Icon(instruction.icon, size: 18, color: color),
           const SizedBox(width: 14),
           Expanded(
             child: Text(
@@ -181,11 +182,9 @@ class _WalkingInstructionRow extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: instruction.isArrival
-                    ? const Color(0xFF2367FF)
-                    : const Color(0xFF101828),
+                color: color,
                 fontSize: 12,
-                fontWeight: instruction.isArrival
+                fontWeight: instruction.isCurrent
                     ? FontWeight.w600
                     : FontWeight.w500,
               ),

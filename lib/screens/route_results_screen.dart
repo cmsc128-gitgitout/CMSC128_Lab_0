@@ -178,7 +178,6 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
         }
       }
     }
-    
     final outcome = await context.read<NavigationProvider>().startNavigation(
       option,
     );
@@ -313,28 +312,30 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                   destination: _destination.name,
                 ),
               )
+            else if (selectedOption != null && navigationData != null)
+              Positioned.fill(
+                child: LiveNavigationSheet(
+                  data: navigationData,
+                  onCancel: _endNavigation,
+                  onFinish: _endNavigation,
+                  onNextStep: kDebugMode
+                      ? context.read<NavigationProvider>().debugSkipLeg
+                      : null,
+                ),
+              )
             else if (selectedOption != null)
               Positioned(
                 left: 0,
                 right: 0,
                 bottom: 0,
-                height: size.height * (isNavigating ? 0.48 : 0.52),
-                child: navigationData != null
-                    ? LiveNavigationSheet(
-                        data: navigationData,
-                        onCancel: _endNavigation,
-                        onFinish: _endNavigation,
-                        onNextStep: kDebugMode
-                            ? context.read<NavigationProvider>().debugSkipLeg
-                            : null,
-                      )
-                    : RouteDetailsSheet(
-                        option: selectedOption,
-                        label: tripLabel(_options.indexOf(selectedOption)),
-                        color: colorFromHex(_hexFor(selectedOption)),
-                        discounted: _discounted,
-                        onStart: _startNavigation,
-                      ),
+                height: size.height * 0.52,
+                child: RouteDetailsSheet(
+                  option: selectedOption,
+                  label: tripLabel(_options.indexOf(selectedOption)),
+                  color: colorFromHex(_hexFor(selectedOption)),
+                  discounted: _discounted,
+                  onStart: _startNavigation,
+                ),
               )
             else
               Positioned.fill(
