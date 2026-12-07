@@ -262,6 +262,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
       child: RouteCard(
         key: ValueKey(r.id), // keeps expand/collapse state on the right card
         initiallyExpanded: initiallyExpanded,
+        routeNo: r.routeNo,
         badge: transportBadge(provider.modeName(r.transportModeId)),
         title: r.name,
         via: '', // no "via" field in the data yet -> e.g. 'CPU Jeep'
