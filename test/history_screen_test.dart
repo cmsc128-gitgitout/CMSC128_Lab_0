@@ -10,6 +10,7 @@ import 'package:tara_larga/providers/transit_provider.dart';
 import 'package:tara_larga/screens/history_screen.dart';
 import 'package:tara_larga/screens/plan_trip_screen.dart';
 import 'package:tara_larga/services/transit_service.dart';
+import 'package:tara_larga/widgets/clear_history_confirmation_dialog.dart';
 
 void main() {
   setUp(() {
@@ -92,6 +93,17 @@ void main() {
     );
 
     await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ClearHistoryConfirmationDialog), findsOneWidget);
+    expect(find.text('Clear History?'), findsOneWidget);
+
+    await tester.tap(find.text('Keep History'));
+    await tester.pumpAndSettle();
+    expect(find.text('SM City Iloilo'), findsOneWidget);
+
+    await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear History'));
     await tester.pumpAndSettle();
     expect(find.text('No trips yet'), findsOneWidget);
   });

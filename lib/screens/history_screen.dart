@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/trip_history_entry.dart';
 import '../providers/transit_provider.dart';
 import '../utils/app_theme.dart';
+import '../widgets/clear_history_confirmation_dialog.dart';
 import 'route_results_screen.dart';
 import 'plan_trip_screen.dart';
 
@@ -197,6 +198,12 @@ class HistoryScreen extends StatelessWidget {
     BuildContext context,
     TransitProvider transit,
   ) async {
+    final shouldClear = await showDialog<bool>(
+      context: context,
+      builder: (_) => const ClearHistoryConfirmationDialog(),
+    );
+    if (!context.mounted || shouldClear != true) return;
+
     try {
       await transit.clearTripHistory();
     } on Exception catch (error) {
