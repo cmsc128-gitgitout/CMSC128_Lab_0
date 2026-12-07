@@ -130,14 +130,16 @@ class NavigationProvider extends ChangeNotifier {
     _remainingProgress = progressResult;
 
     // next stop for ride only
-    _nextStop = findNextStop(
-      legStops: activeLeg.stops,
-      stopRouteIndexes: activeLeg.stopPathIndex,
-      routeCoordinates: activeLeg.path,
-      userLatitude: userLatitude,
-      userLongitude: userLongitude,
-      currentSnappedIndex: snapResult.closestPointIndex,
-    );
+    _nextStop = activeLeg.isWalk
+        ? null
+        : findNextStop(
+            legStops: activeLeg.stops,
+            stopRouteIndexes: activeLeg.stopPathIndex,
+            routeCoordinates: activeLeg.path,
+            userLatitude: userLatitude,
+            userLongitude: userLongitude,
+            currentSnappedIndex: snapResult.closestPointIndex,
+          );
 
     // check if reached end
     if (progressResult.remainingMeters <= arrivalThresholdMeters) {
@@ -158,6 +160,18 @@ class NavigationProvider extends ChangeNotifier {
 
     notifyListeners();
   }
+
+  // Debug only: jump to the next leg without moving.
+    void debugSkipLeg() {
+      final trip = _activeTrip;
+      if (trip == null || _currentLegIndex >= trip.legs.length - 1) return;
+      _currentLegIndex++;
+      _lastSnappedPointIndex = 0;
+      _currentSplitPath = null;
+      _remainingProgress = null;
+      _nextStop = null;
+      notifyListeners();
+    }
 
   //makes sure stream is turned off after each use
   @override

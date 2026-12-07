@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 
 import '../models/boarding_point.dart';
 import '../models/trip_option.dart';
@@ -168,6 +169,16 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
   Future<void> _startNavigation() async {
     final option = _selectedOption;
     if (option == null) return;
+
+    // Debug only: print stop coordinates so you can spoof a location near them.
+    if (kDebugMode) {
+      for (final leg in option.legs.where((l) => !l.isWalk)) {
+        for (final s in [...leg.stops, leg.to]) {
+          debugPrint('${leg.routeNo} ${s.name}: lat ${s.lat}, lng ${s.lng}');
+        }
+      }
+    }
+    
     final outcome = await context.read<NavigationProvider>().startNavigation(
       option,
     );
@@ -313,6 +324,9 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                         data: navigationData,
                         onCancel: _endNavigation,
                         onFinish: _endNavigation,
+                        onNextStep: kDebugMode
+                            ? context.read<NavigationProvider>().debugSkipLeg
+                            : null,
                       )
                     : RouteDetailsSheet(
                         option: selectedOption,
