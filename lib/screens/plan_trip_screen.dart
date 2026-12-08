@@ -54,6 +54,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       widget.locationPermissionService ?? LocationPermissionService();
   bool _locationDialogVisible = false;
   bool _locationRequestInProgress = false;
+  bool _locating = false;     // for loading screen
 
   // The field the list below belongs to; follows focus
   _Field _active = _Field.destination;
@@ -305,7 +306,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   Future<void> _useCurrentLocation() async {
     // Location already on: just refill the start with real coordinates.
     if (_locationEnabled) {
-      await _fillCurrentLocation();
+      await _fillCurrentLocation(showProgress: true);
       return;
     }
     
@@ -327,16 +328,23 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   }
 
   // Checks GPS can return a position within 10 s before filling "Your Location".
-  Future<void> _fillCurrentLocation() async {
+  Future<void> _fillCurrentLocation({bool showProgress = false}) async {
+    if (showProgress && _locating) return;
     try {
       if (_forceGpsTimeout) throw TimeoutException('forced for testing');
-      
-      final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 10),
-        ),
-      );
+
+      if (showProgress) setState(() => _locating = true);
+      final Position pos;
+      try {
+        pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 10),
+          ),
+        );
+      } finally {
+        if (showProgress && mounted) setState(() => _locating = false);
+      }
 
       if (!mounted) return;
 
@@ -384,7 +392,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       await showDialog<void>(
         context: context,
         builder: (_) => LocationTimeoutDialog(
-          onTryAgain: _fillCurrentLocation,
+          onTryAgain: () => _fillCurrentLocation(showProgress: true),
           onChooseOnMap: () => _originFocus.requestFocus(),
         ),
       );
@@ -401,7 +409,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       switch (outcome) {
         case LocationAccessOutcome.granted:
           setState(() => _locationEnabled = true);
-          await _fillCurrentLocation();
+          await _fillCurrentLocation(showProgress: true);
           break;
         case LocationAccessOutcome.servicesDisabled:
           ScaffoldMessenger.of(context).showSnackBar(
@@ -657,7 +665,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                         LocationField(
                           controller: _originCtrl,
                           focusNode: _originFocus,
-                          hint: 'Start location',
+                          hint: _locating ? 'Locating…' : 'Start location',
                           icon: Icons.circle,
                           iconSize: 12,
                           iconColor: AppTheme.primary,
