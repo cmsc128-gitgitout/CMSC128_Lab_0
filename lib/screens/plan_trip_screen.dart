@@ -233,11 +233,20 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   // The "Your location" label is not a search, so it counts as empty and recents show instead.
   String get _query {
     final text = _activeCtrl.text.trim();
-    return text == _currentLocLabel ? '' : text;
+    final picked = _active == _Field.origin ? _origin : _destination;
+
+    // The "Your Location" label or a place already picked (stop, pin, GPS)
+    // is not a search, so show recents instead.
+    if (text == _currentLocLabel || (picked != null && picked.name == text)) {
+      return '';
+    }
+    return text;
   }
 
   // Second line under a stop's name: terminal flag or the modes serving it.
   String _detailFor(TransitProvider transit, BoardingPoint stop) {
+    if (stop.id.startsWith('pin_')) return stop.address ?? 'Pinned location';
+    
     final nos = transit.routeNosServing(stop.id);
     final shown = nos.take(4).join(', ');
     final more = nos.length > 4 ? ' +${nos.length - 4}' : '';
@@ -251,7 +260,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   // Recents shown while the active field is empty.
   List<BoardingPoint> _recents(TransitProvider transit) => transit
       .recentSearches
-      .map(transit.stopByName)
+      .map(transit.recentPlaceByName)
       .whereType<BoardingPoint>()
       .toList();
 
@@ -266,13 +275,12 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       transit.searchStops(query);
 
   // Opens the map pin picker and fills the field that was active when tapped.
-  // TODO: store picked.lat / picked.lng once the shared place model exists.
   Future<void> _chooseOnMap() async {
     // Capture now: focus (and so _active) can change while the map is open.
     final target = _active;
 
     final picked = await Navigator.of(context)
-        .push<({double lat, double lng, String name})>(
+        .push<({double lat, double lng, String name, String? address})>(
           MaterialPageRoute(
             builder: (_) => ChooseOnMapScreen(isStart: target == _Field.origin),
           ),
@@ -289,17 +297,19 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       return;
     }
 
+    // Same idea as the GPS start: not a real stop, so it gets its own id.
+    // Same coordinates in both fields give the same id, so the "same stops" banner still works.
+    final point = BoardingPoint(
+      id: 'pin_${picked.lat.toStringAsFixed(5)}_${picked.lng.toStringAsFixed(5)}',
+      name: picked.name,
+      lat: picked.lat,
+      lng: picked.lng,
+      address: picked.address,
+    );
+    context.read<TransitProvider>().addRecentPin(point);
+
     setState(() {
       _setText(target == _Field.origin ? _originCtrl : _destCtrl, picked.name);
-      
-      // Same idea as the GPS start: not a real stop, so it gets its own id.
-      // Same coordinates in both fields give the same id, so the "same stops" banner still works.
-      final point = BoardingPoint(
-        id: 'pin_${picked.lat.toStringAsFixed(5)}_${picked.lng.toStringAsFixed(5)}',
-        name: picked.name,
-        lat: picked.lat,
-        lng: picked.lng,
-      );
       if (target == _Field.origin) {
         _origin = point;
       } else {

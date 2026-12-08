@@ -98,7 +98,7 @@ class _ChooseOnMapScreenState extends State<ChooseOnMapScreen> {
       'Pinned location';
 
     if (!mounted) return;
-    Navigator.pop(context, (lat: lat, lng: lng, name: name));
+    Navigator.pop(context, (lat: lat, lng: lng, name: name, address: _placeAddress));
   }
 
   // Name of the POI label under the pin, or null if none is close enough.
