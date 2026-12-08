@@ -98,7 +98,15 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     });
 
     _destFocus.addListener(() {
-      if (_destFocus.hasFocus) setState(() => _active = _Field.destination);
+      if (!_destFocus.hasFocus) return;
+      setState(() => _active = _Field.destination);
+
+      if (_destCtrl.text == _currentLocLabel) {
+        _destCtrl.selection = TextSelection(
+          baseOffset: 0,
+          extentOffset: _destCtrl.text.length,
+        );
+      }
     });
   }
 
@@ -133,10 +141,16 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
   // True when both fields hold the same picked stop.
   // Shows the inline error and blocks the results screen; clears itself as soon as either field changes.
-  bool get _sameStops =>
-      _origin != null &&
-      _destination != null &&
-      _origin!.id == _destination!.id;
+  bool get _sameStops {
+    // Both fields say "Your Location": the same place, whatever is stored.
+    if (_originCtrl.text == _currentLocLabel &&
+        _destCtrl.text == _currentLocLabel) {
+      return true;
+    }
+    return _origin != null &&
+        _destination != null &&
+        _origin!.id == _destination!.id;
+  }
 
   // Sets a field's text and keeps the cursor at the end (Assigning controller.text directly can reset the cursor position)
   void _setText(TextEditingController ctrl, String text) {
@@ -702,10 +716,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                           iconColor: AppTheme.destination,
                           autofocus: true,
                           hasError: _sameStops,
-                          onChanged: (_) => setState(
-                            () => _destination = null,
-                          ), // destination field
-                        ),
+                          emphasized: _destCtrl.text == _currentLocLabel,
+                          onChanged: (_) => setState(() => _destination = null),
+                        ), // destination field
                       ],
                     ),
                   ),
