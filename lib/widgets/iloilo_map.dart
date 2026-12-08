@@ -50,6 +50,9 @@ class IloiloMap extends StatefulWidget {
     this.onMapCreated,
     this.onMapLoaded,
     this.onMapLoadError,
+    this.onMapIdle,
+    this.onUserMoved,
+    this.fitOnChange = true,
     this.centerLat,
     this.centerLng,
   });
@@ -64,6 +67,9 @@ class IloiloMap extends StatefulWidget {
   final void Function(MapboxMap map)? onMapCreated;
   final VoidCallback? onMapLoaded;
   final VoidCallback? onMapLoadError;
+  final VoidCallback? onUserMoved; // the user dragged the map
+  final VoidCallback? onMapIdle; // camera stopped moving
+  final bool fitOnChange; // false while navigating: don't re-fit on every GPS update
   final double? centerLat; // optional starting camera
   final double? centerLng;
 
@@ -78,6 +84,16 @@ class IloiloMapState extends State<IloiloMap> {
 
   // Draws never overlap: each one is chained onto this.
   Future<void> _queue = Future.value();
+
+  late final _viewport = CameraViewportState(
+    center: Point(
+      coordinates: Position(
+        widget.centerLng ?? 122.5621,
+        widget.centerLat ?? 10.7202,
+      ),
+    ),
+    zoom: widget.zoom,
+  );
 
   // Source / layer ids, one pair per thing we draw.
   static const _routesSource = 'routes-source';
@@ -113,6 +129,7 @@ class IloiloMapState extends State<IloiloMap> {
   Future<bool> centerOnLocation({
     required double latitude,
     required double longitude,
+    double zoom = 15,
   }) async {
     final map = _map;
     if (map == null || !_mapReady) return false;
@@ -120,16 +137,37 @@ class IloiloMapState extends State<IloiloMap> {
     await map.location.updateSettings(
       LocationComponentSettings(enabled: true, showAccuracyRing: true),
     );
-    await map.setBounds(
-      CameraBoundsOptions(bounds: InfiniteCoordinateBounds()),
-    );
-    await map.setCamera(
+    await map.flyTo(
       CameraOptions(
         center: Point(coordinates: Position(longitude, latitude)),
-        zoom: 15,
+        zoom: zoom,
       ),
+      MapAnimationOptions(duration: 600),
     );
     return true;
+  }
+
+  // Zooms to a path, e.g. the current leg while navigating.
+  Future<void> fitToCoordinates(
+    List<List<double>> coords, {
+    EdgeInsets? padding,
+  }) async {
+    if (!_mapReady || coords.isEmpty || !mounted) return;
+    await _fitTo(coords, MediaQuery.of(context).size,
+        padding: padding, maxZoom: 18);
+  }
+
+  // Eases the camera to the user. Pass zoom only the first time, so later calls don't fight the user's zoom.
+  Future<void> followUser(double lat, double lng, {double? zoom}) async {
+    final map = _map;
+    if (map == null || !_mapReady) return;
+    await map.easeTo(
+      CameraOptions(
+        center: Point(coordinates: Position(lng, lat)),
+        zoom: zoom,
+      ),
+      MapAnimationOptions(duration: 600),
+    );
   }
 
   // ---------------------------------------------------------------------
@@ -153,8 +191,9 @@ class IloiloMapState extends State<IloiloMap> {
     if (changed) {
       _scheduleDraw(
         fit:
-            oldWidget.highlight != widget.highlight ||
-            oldWidget.lines != widget.lines,
+            widget.fitOnChange &&
+            (oldWidget.highlight != widget.highlight ||
+                oldWidget.lines != widget.lines),
       );
     }
     if (oldWidget.showLocationPuck != widget.showLocationPuck) {
@@ -428,7 +467,12 @@ class IloiloMapState extends State<IloiloMap> {
     }
   }
 
-  Future<void> _fitTo(List<List<double>> coords, ui.Size screen) async {
+  Future<void> _fitTo(
+    List<List<double>> coords,
+    ui.Size screen, {
+    EdgeInsets? padding, // overrides cameraPadding
+    double maxZoom = 17,
+  }) async {
     final map = _map;
     if (map == null || coords.isEmpty) return;
 
@@ -441,7 +485,7 @@ class IloiloMapState extends State<IloiloMap> {
       maxLat = max(maxLat, c[1]);
     }
 
-    final pad = widget.cameraPadding;
+    final pad = padding ?? widget.cameraPadding;
     final w = max(1.0, screen.width - pad.left - pad.right);
     final h = max(1.0, screen.height - pad.top - pad.bottom);
 
@@ -453,7 +497,7 @@ class IloiloMapState extends State<IloiloMap> {
     // Web-mercator: the world is 512 px wide at zoom 0.
     final zLng = log(w * 360 / (512 * lngSpan)) / ln2;
     final zLat = log(h * 360 * cos(latMid * pi / 180) / (512 * latSpan)) / ln2;
-    final zoom = (min(zLng, zLat) - 0.2).clamp(11.0, 17.0);
+    final zoom = (min(zLng, zLat) - 0.2).clamp(11.0, maxZoom);
 
     await map.flyTo(
       CameraOptions(
@@ -478,15 +522,7 @@ class IloiloMapState extends State<IloiloMap> {
   Widget build(BuildContext context) {
     return MapWidget(
       styleUri: MapboxStyles.MAPBOX_STREETS,
-      viewport: CameraViewportState(
-        center: Point(
-          coordinates: Position(
-            widget.centerLng ?? 122.5621,
-            widget.centerLat ?? 10.7202,
-          ),
-        ),
-        zoom: widget.zoom,
-      ),
+      viewport: _viewport,
       onMapCreated: (MapboxMap map) async {
         _map = map;
         await map.setBounds(
@@ -509,6 +545,9 @@ class IloiloMapState extends State<IloiloMap> {
         _styleLoaded = true;
         _scheduleDraw(fit: widget.highlight != null || widget.lines.isNotEmpty);
       },
+
+      onScrollListener: (_) => widget.onUserMoved?.call(),
+      onMapIdleListener: (_) => widget.onMapIdle?.call(),
 
       onMapLoadedListener: (_) => widget.onMapLoaded?.call(),
       onMapLoadErrorListener: (_) => widget.onMapLoadError?.call(),

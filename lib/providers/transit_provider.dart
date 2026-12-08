@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart'; // for local storage
 
@@ -32,6 +33,8 @@ class TransitProvider extends ChangeNotifier {
   static const _recentKey = 'recent_searches'; //use for reading/writing list on device 
   List<String> _recentSearches = []; //holds list
   List<String> get recentSearches => _recentSearches; 
+  static const _pinKey = 'recent_pins';
+  final Map<String, BoardingPoint> _recentPins = {}; // keyed by lowercase name
 
   List<TransitRoute> get goingRoutes => _routes.where((r) => r.direction == 'going').toList();
 
@@ -92,13 +95,36 @@ class TransitProvider extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();  
     await prefs.setStringList(_recentKey, _recentSearches);
   }
+  
+  // Saves a pinned place. Its name goes in recents, its coordinates in _recentPins.
+  Future<void> addRecentPin(BoardingPoint pin) async {
+    _recentPins[pin.name.trim().toLowerCase()] = pin;
+    await addRecentSearch(pin.name);
+    await _savePins();
+  }
+
+  // A recent name back to a place: a real stop first, otherwise a saved pin.
+  BoardingPoint? recentPlaceByName(String name) =>
+      stopByName(name) ?? _recentPins[name.trim().toLowerCase()];
+
+  // Writes the pins that are still in recents; drops the rest.
+  Future<void> _savePins() async {
+    final names = _recentSearches.map((s) => s.toLowerCase()).toSet();
+    _recentPins.removeWhere((key, _) => !names.contains(key));
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_pinKey, [
+      for (final p in _recentPins.values) jsonEncode({...p.toMap(), 'id': p.id}),
+    ]);
+  }
 
   //clear all
   Future<void> clearRecentSearches() async {
   _recentSearches.clear();
+  _recentPins.clear();
   notifyListeners();
   final prefs = await SharedPreferences.getInstance();
   await prefs.remove(_recentKey);
+  await prefs.remove(_pinKey);
   }
 
   Future<void> removeRecentSearch(String query) async {
@@ -106,6 +132,7 @@ class TransitProvider extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_recentKey, _recentSearches);
+    await _savePins();
   }
 
 // filter by route number, route name, transport mode, or stops 
@@ -193,6 +220,15 @@ class TransitProvider extends ChangeNotifier {
       //load recent searches
       final prefs = await SharedPreferences.getInstance();
       _recentSearches = prefs.getStringList(_recentKey) ?? [];
+
+      _recentPins.clear();
+      for (final s in prefs.getStringList(_pinKey) ?? <String>[]) {
+        try {
+          final m = jsonDecode(s) as Map<String, dynamic>;
+          final p = BoardingPoint.fromMap(m['id'] as String, m);
+          _recentPins[p.name.toLowerCase()] = p;
+        } catch (_) {} // skip a corrupt entry
+      }
 
       final (modes, points, going, returning) = await (
         _service.fetchTransportModes(),

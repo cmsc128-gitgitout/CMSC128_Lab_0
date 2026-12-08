@@ -1,6 +1,7 @@
 // live nav helpers
 // note:
 
+import 'dart:math';
 import 'walk_helper.dart';
 import '../models/boarding_point.dart';
 
@@ -303,6 +304,9 @@ class NextStopInfo {
   return totalDistanceMeters;
 }
 
+  // A stop stays the "next" stop until you're this far past it.
+  const double stopReachedBufferMeters = 25;
+
   // finds the next stop ahead of the user on a ride leg
   // returns null for walking legs sinc walk doesnt need it
   NextStopInfo? findNextStop({
@@ -324,8 +328,22 @@ class NextStopInfo {
 
   // find the first stop in the list whose route index is still ahead of current position
   for (int stopListIndex = 0; stopListIndex <= dropOffStopListIndex; stopListIndex++) {
-    final int stopRouteIndex = stopRouteIndexes[stopListIndex];
-    if (stopRouteIndex > currentSnappedIndex) {
+    final BoardingPoint stop = legStops[stopListIndex];
+    final bool isStillAhead = stopRouteIndexes[stopListIndex] > currentSnappedIndex;
+
+    // Buffer is capped at 40% of the gap to the following stop,
+    // so close stops never stay stuck on the earlier one.
+    double buffer = stopReachedBufferMeters;
+    if (stopListIndex < dropOffStopListIndex) {
+      final BoardingPoint following = legStops[stopListIndex + 1];
+      final double gap = haversineMeters(stop.lat, stop.lng, following.lat, following.lng);
+      buffer = min(stopReachedBufferMeters, gap * 0.4);
+    }
+
+    final bool isStillAtStop =
+        haversineMeters(userLatitude, userLongitude, stop.lat, stop.lng) <= buffer;
+
+    if (isStillAhead || isStillAtStop) {
       upcomingStopListIndex = stopListIndex;
       break;
     }

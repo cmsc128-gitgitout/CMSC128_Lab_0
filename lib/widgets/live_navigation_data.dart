@@ -65,6 +65,8 @@ class NavigationInstruction {
     this.isHighlighted = false,
     this.isSectionHeading = false,
     this.isHollow = false,
+    this.isPassed = false,
+    this.isCurrent = false,
   });
 
   final IconData icon;
@@ -74,6 +76,8 @@ class NavigationInstruction {
   final bool isHighlighted;
   final bool isSectionHeading;
   final bool isHollow;
+  final bool isPassed;      // the ride already went past this stop
+  final bool isCurrent;     // where the bus is now: filled dot + highlighted row
 }
 
 class LiveNavigationMockData {
