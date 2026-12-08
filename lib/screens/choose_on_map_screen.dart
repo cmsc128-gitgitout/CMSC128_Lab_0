@@ -33,6 +33,12 @@ class _ChooseOnMapScreenState extends State<ChooseOnMapScreen> {
   int _mapAttempt = 0;
   Timer? _loadTimer;
 
+  String? _placeName;
+  String? _placeAddress;
+  bool _resolving = false;
+  int _lookupId = 0; // drops results that arrive after the pin moved again
+  Timer? _debounce;
+
   void _startLoadTimer() {
     _loadTimer?.cancel();
     _loadTimer = Timer(const Duration(seconds: 8), () {
@@ -49,6 +55,7 @@ class _ChooseOnMapScreenState extends State<ChooseOnMapScreen> {
   @override
   void dispose() {
     _loadTimer?.cancel();
+    _debounce?.cancel();
     super.dispose();
   }
 
@@ -85,7 +92,8 @@ class _ChooseOnMapScreenState extends State<ChooseOnMapScreen> {
 
     setState(() => _loading = true);
 
-    final name = await _poiNameAt(camera.center) ??
+    final name = _placeName ??
+      await _poiNameAt(camera.center) ??
       await GeocodingService.reverse(lat, lng) ??
       'Pinned location';
 
@@ -118,7 +126,47 @@ class _ChooseOnMapScreenState extends State<ChooseOnMapScreen> {
     return null;
   }
 
-    @override
+  // Finger is down on the map: clear the old label so it can't be reused.
+  void _onPinMoving() {
+    _lookupId++;
+    _debounce?.cancel();
+    if (_resolving && _placeName == null) return;
+    setState(() {
+      _placeName = null;
+      _placeAddress = null;
+      _resolving = true;
+    });
+  }
+
+  Future<void> _resolvePin() async {
+    final map = _map;
+    if (map == null || !mounted) return;
+    final id = ++_lookupId;
+    final camera = await map.getCameraState();
+    if (!mounted || id != _lookupId) return;
+    setState(() => _resolving = true);
+
+    final lat = camera.center.coordinates.lat.toDouble();
+    final lng = camera.center.coordinates.lng.toDouble();
+    final poi = await _poiNameAt(camera.center);
+    final geo = await GeocodingService.details(lat, lng);
+    if (!mounted || id != _lookupId) return;
+
+    setState(() {
+      _placeName = poi ?? geo?.name;
+      _placeAddress = geo?.address ??
+          '${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}';
+      _resolving = false;
+    });
+  }
+
+  void _onMapIdle() {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), _resolvePin);
+  }
+
+
+  @override
   Widget build(BuildContext context) {
     final isStart = widget.isStart;
 
@@ -144,6 +192,8 @@ class _ChooseOnMapScreenState extends State<ChooseOnMapScreen> {
                 setState(() => _mapFailed = true);
               }
             },
+            onUserMoved: _onPinMoving,
+            onMapIdle: _onMapIdle,
           ),
 
           // Layer 2: fixed center pin. 
@@ -191,13 +241,14 @@ class _ChooseOnMapScreenState extends State<ChooseOnMapScreen> {
           ),
 
           // Layer 4: bottom sheet with the confirm button
-          // TODO: pass name / address once the pinned place is looked up live.
           Positioned(
             left: 0,
             right: 0,
             bottom: 0,
             child: PinSheet(
               isStart: isStart,
+              name: _resolving ? 'Locating…' : (_placeName ?? 'Pinned location'),
+              address: _resolving ? '\u00A0' : (_placeAddress ?? '\u00A0'),
               confirmLabel: isStart ? 'Confirm start location' : 'Confirm destination',
               loading: _loading,
               enabled: _mapLoaded && !_mapFailed,

@@ -50,6 +50,7 @@ class IloiloMap extends StatefulWidget {
     this.onMapCreated,
     this.onMapLoaded,
     this.onMapLoadError,
+    this.onMapIdle,
     this.onUserMoved,
     this.fitOnChange = true,
     this.centerLat,
@@ -67,6 +68,7 @@ class IloiloMap extends StatefulWidget {
   final VoidCallback? onMapLoaded;
   final VoidCallback? onMapLoadError;
   final VoidCallback? onUserMoved; // the user dragged the map
+  final VoidCallback? onMapIdle; // camera stopped moving
   final bool fitOnChange; // false while navigating: don't re-fit on every GPS update
   final double? centerLat; // optional starting camera
   final double? centerLng;
@@ -545,6 +547,7 @@ class IloiloMapState extends State<IloiloMap> {
       },
 
       onScrollListener: (_) => widget.onUserMoved?.call(),
+      onMapIdleListener: (_) => widget.onMapIdle?.call(),
 
       onMapLoadedListener: (_) => widget.onMapLoaded?.call(),
       onMapLoadErrorListener: (_) => widget.onMapLoadError?.call(),
