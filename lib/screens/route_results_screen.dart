@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 
 import '../models/boarding_point.dart';
 import '../models/trip_option.dart';
+import '../models/trip_history_entry.dart';
 import '../providers/transit_provider.dart';
 
 // for live nav imports
@@ -54,6 +55,8 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
 
   // Student / Senior / PWD toggle
   bool _discounted = false;
+  String? _historyEntryId;
+  DateTime? _historyCreatedAt;
 
   // Map lines and stop markers for the current selection.
   List<MapLine> _lines = const [];
@@ -189,11 +192,41 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
     ];
   }
 
-  void _selectOption(TripOption option) {
+  Future<void> _selectOption(TripOption option) async {
     setState(() {
       _selectedOption = option;
       _buildMapData();
     });
+
+    final createdAt = _historyCreatedAt ?? DateTime.now();
+    final entryId =
+        _historyEntryId ?? createdAt.microsecondsSinceEpoch.toString();
+    _historyCreatedAt = createdAt;
+    _historyEntryId = entryId;
+    final modes = option.legs
+        .where((leg) => !leg.isWalk && leg.modeName.isNotEmpty)
+        .map((leg) => leg.modeName)
+        .toSet();
+    final entry = TripHistoryEntry(
+      id: entryId,
+      originId: _origin.id,
+      originName: _origin.name,
+      destinationId: _destination.id,
+      destinationName: _destination.name,
+      modeName: modes.isEmpty ? 'Transit' : modes.join(' · '),
+      durationMinutes: option.durationMinutes,
+      fare: _discounted ? option.discountedFare : option.fare,
+      createdAt: createdAt,
+    );
+
+    try {
+      await context.read<TransitProvider>().saveTripHistory(entry);
+    } on Exception catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save this trip to History: $error')),
+      );
+    }
   }
 
   // Details -> comparison list. If the screen was opened from a route card
@@ -219,6 +252,8 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
       final tmp = _origin;
       _origin = _destination;
       _destination = tmp;
+      _historyEntryId = null;
+      _historyCreatedAt = null;
       // The old selection belongs to the old trips, so clear it.
       _selectedOption = null;
       _compute();

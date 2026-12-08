@@ -5,11 +5,12 @@ import 'package:shared_preferences/shared_preferences.dart'; // for local storag
 import '../models/boarding_point.dart';
 import '../models/transit_route.dart';
 import '../models/transport_mode.dart';
+import '../models/trip_history_entry.dart';
 import '../services/transit_service.dart';
 import '../models/trip_option.dart';
 
 import '../utils/route_finder.dart';
-import '../utils/trip_planner.dart'; 
+import '../utils/trip_planner.dart';
 
 // Holds the loaded transit data and notifies the UI when it changes.
 class TransitProvider extends ChangeNotifier {
@@ -29,10 +30,45 @@ class TransitProvider extends ChangeNotifier {
   List<TransitRoute> get routes => _routes;
   String get searchQuery => _searchQuery;
 
-
   static const _recentKey = 'recent_searches'; //use for reading/writing list on device 
   List<String> _recentSearches = []; //holds list
   List<String> get recentSearches => _recentSearches; 
+  static const _tripHistoryKey = 'trip_history';
+  List<TripHistoryEntry> _tripHistory = [];
+  List<TripHistoryEntry> get tripHistory => List.unmodifiable(_tripHistory);
+
+  Future<void> saveTripHistory(TripHistoryEntry entry) async {
+    _tripHistory.removeWhere((trip) => trip.id == entry.id);
+    _tripHistory.add(entry);
+    _tripHistory.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    if (_tripHistory.length > 50) {
+      _tripHistory = _tripHistory.sublist(0, 50);
+    }
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+      _tripHistoryKey,
+      _tripHistory.map((trip) => jsonEncode(trip.toJson())).toList(),
+    );
+  }
+
+  Future<void> removeTripHistory(String id) async {
+    _tripHistory.removeWhere((trip) => trip.id == id);
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+      _tripHistoryKey,
+      _tripHistory.map((trip) => jsonEncode(trip.toJson())).toList(),
+    );
+  }
+
+  Future<void> clearTripHistory() async {
+    _tripHistory.clear();
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_tripHistoryKey);
+  }
+  
   static const _pinKey = 'recent_pins';
   final Map<String, BoardingPoint> _recentPins = {}; // keyed by lowercase name
 
@@ -220,6 +256,14 @@ class TransitProvider extends ChangeNotifier {
       //load recent searches
       final prefs = await SharedPreferences.getInstance();
       _recentSearches = prefs.getStringList(_recentKey) ?? [];
+      _tripHistory = (prefs.getStringList(_tripHistoryKey) ?? [])
+          .map(
+            (trip) => TripHistoryEntry.fromJson(
+              Map<String, dynamic>.from(jsonDecode(trip) as Map),
+            ),
+          )
+          .toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
       _recentPins.clear();
       for (final s in prefs.getStringList(_pinKey) ?? <String>[]) {
@@ -241,6 +285,12 @@ class TransitProvider extends ChangeNotifier {
       _points = {for (final p in points) p.id: p};
       _routes = [...going, ...returning]
         ..sort((a, b) => a.routeNo.compareTo(b.routeNo));
+
+        //for checkinh  stopids
+      // for (final route in _routes) {
+      //   final stops = stopsForRoute(route);
+      //   debugPrint('VERIFIED ${route.id}: matched ${stops.length}/${route.stopIds.length} stops');
+      // }
     } catch (e) {
       debugPrint('TransitProvider.load failed: $e');
       _error = 'Could not load data. Check your connection and try again.';
@@ -286,6 +336,83 @@ class TransitProvider extends ChangeNotifier {
         .toSet();
     return modeIds.map(modeName).where((n) => n.isNotEmpty).toList();
   }
+
+  // List<TripOptions> planTrip ({
+  //   required String fromStopId,
+  //   required String toStopId,
+  //   int maxTransfers = 2 //default is 2 transfers
+
+  // }) {
+
+  //   //check if given params empty
+  //   if(fromStopId.isEmpty || toStopId.isEmpty) {
+  //     return [];
+  //   }
+  //   //check if given the same
+  //   if(fromStopId == toStopId) {
+  //     return [];
+  //   }
+
+  //   //to store the trips
+  //   final List<TripOptions> results = [];
+  //   // Queue holds partial journeys (lists of legs) still being explored
+  //   final List<List<TripLeg>> queue = [];
+
+  //   //  add to queue with every route that starts at fromStopId
+  //   for (final route in _routes) {
+  //     final startIdx = route.stopIds.indexOf(fromStopId);
+  //     if (startIdx == -1) continue;
+
+  //     for (int i = startIdx + 1; i < route.stopIds.length; i++) {
+  //       final nextStop = route.stopIds[i];
+  //       final leg = TripLeg(
+  //         route: route,
+  //         startStopId: fromStopId,
+  //         endStopId: nextStop,
+  //       );
+
+  //       if (nextStop == toStopId) {
+  //         results.add(TripOptions(legs: [leg])); //direct trip
+  //       } else if (maxTransfers>0) {
+  //         queue.add([leg]);
+  //       }
+  //     }
+  //   }
+
+  //   // expan by level
+  //   while (queue.isNotEmpty) {
+  //     final currentLegs = queue.removeAt(0);
+  //     final lastLeg = currentLegs.last;
+  //     final usedRouteIds = currentLegs.map((l) => l.route.id).toSet();
+
+  //     for (final route in _routes) {
+  //       if (usedRouteIds.contains(route.id)) continue; // avoid same route
+
+  //       final boardIdx=route.stopIds.indexOf(lastLeg.endStopId);
+  //       if (boardIdx == -1) continue;
+
+  //       for (int i = boardIdx + 1; i < route.stopIds.length; i++) {
+  //         final nextStop = route.stopIds[i];
+  //         final newLegs = [
+  //           ...currentLegs,
+  //           TripLeg(
+  //             route: route,
+  //             startStopId: lastLeg.endStopId,
+  //             endStopId: nextStop,
+  //           ),
+  //         ];
+
+  //         if (nextStop == toStopId) {
+  //           results.add(TripOptions(legs: newLegs));
+  //         } else if (newLegs.length <= maxTransfers) {
+  //           queue.add(newLegs);
+  //         }
+  //       }
+  //     }
+  //   }
+
+  //   return results;
+  // }
 
   List<TripOption> planTrip({
       required BoardingPoint origin,
@@ -336,5 +463,4 @@ class TransitProvider extends ChangeNotifier {
       modeName: modeName,
     );
   }
-
 }
