@@ -35,9 +35,11 @@ class _ChooseOnMapScreenState extends State<ChooseOnMapScreen> {
 
   String? _placeName;
   String? _placeAddress;
-  bool _resolving = false;
+  bool _resolving = true;
+  bool _outOfBounds = false;
   int _lookupId = 0; // drops results that arrive after the pin moved again
   Timer? _debounce;
+
 
   void _startLoadTimer() {
     _loadTimer?.cancel();
@@ -71,7 +73,7 @@ class _ChooseOnMapScreenState extends State<ChooseOnMapScreen> {
   }
 
   Future<void> _confirm() async {
-    if (_mapFailed) return;
+    if (_mapFailed || _resolving || _outOfBounds) return;
 
     final camera = await _map?.getCameraState();
     if (camera == null || !mounted) return;
@@ -144,10 +146,25 @@ class _ChooseOnMapScreenState extends State<ChooseOnMapScreen> {
     final id = ++_lookupId;
     final camera = await map.getCameraState();
     if (!mounted || id != _lookupId) return;
-    setState(() => _resolving = true);
 
     final lat = camera.center.coordinates.lat.toDouble();
     final lng = camera.center.coordinates.lng.toDouble();
+
+    if (!isWithinBounds(lat, lng)) {
+      setState(() {
+        _outOfBounds = true;
+        _placeName = null;
+        _placeAddress = null;
+        _resolving = false;
+      });
+      return;
+    }
+
+    setState(() {
+      _outOfBounds = false;
+      _resolving = true;
+    });
+
     final poi = await _poiNameAt(camera.center);
     final geo = await GeocodingService.details(lat, lng);
     if (!mounted || id != _lookupId) return;
@@ -219,7 +236,9 @@ class _ChooseOnMapScreenState extends State<ChooseOnMapScreen> {
                   child: Icon(
                     Icons.location_on,
                     size: 48,
-                    color: isStart ? AppTheme.primary : AppTheme.destination,
+                    color: _outOfBounds
+                        ? const Color(0xFF98A2B3)
+                        : (isStart ? AppTheme.primary : AppTheme.destination),
                   ),
                 ),
               ),
@@ -247,11 +266,19 @@ class _ChooseOnMapScreenState extends State<ChooseOnMapScreen> {
             bottom: 0,
             child: PinSheet(
               isStart: isStart,
-              name: _resolving ? 'Locating…' : (_placeName ?? 'Pinned location'),
-              address: _resolving ? '\u00A0' : (_placeAddress ?? '\u00A0'),
+              name: _resolving
+                ? 'Locating…'
+                : _outOfBounds
+                    ? 'Outside our service area'
+                    : (_placeName ?? 'Pinned location'),
+              address: _resolving
+                  ? '\u00A0'
+                  : _outOfBounds
+                      ? 'We cover Miagao to Iloilo City for now. Move the pin to Miagao–Iloilo City'
+                      : (_placeAddress ?? '\u00A0'),
               confirmLabel: isStart ? 'Confirm start location' : 'Confirm destination',
               loading: _loading,
-              enabled: _mapLoaded && !_mapFailed,
+              enabled: _mapLoaded && !_mapFailed && !_resolving && !_outOfBounds,
               onConfirm: _confirm,
             ),
           ),
