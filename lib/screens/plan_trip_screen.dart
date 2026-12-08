@@ -291,11 +291,19 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
     setState(() {
       _setText(target == _Field.origin ? _originCtrl : _destCtrl, picked.name);
-      // a pin is not a BoardingPoint, so clear any stop stored for this field.
+      
+      // Same idea as the GPS start: not a real stop, so it gets its own id.
+      // Same coordinates in both fields give the same id, so the "same stops" banner still works.
+      final point = BoardingPoint(
+        id: 'pin_${picked.lat.toStringAsFixed(5)}_${picked.lng.toStringAsFixed(5)}',
+        name: picked.name,
+        lat: picked.lat,
+        lng: picked.lng,
+      );
       if (target == _Field.origin) {
-        _origin = null;
+        _origin = point;
       } else {
-        _destination = null;
+        _destination = point;
       }
     });
 
