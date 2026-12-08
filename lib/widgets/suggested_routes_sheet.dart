@@ -112,7 +112,7 @@ class _SuggestedRoutesSheetState extends State<SuggestedRoutesSheet> {
               Row(
                 children: [
                   Text(
-                    '${sorted.length} routes found',
+                    '${sorted.length} ${sorted.length == 1 ? 'route' : 'routes'} found',
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,

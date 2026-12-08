@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
@@ -5,6 +6,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
 
 import '../utils/app_theme.dart';
+import '../utils/service_boundary.dart';
 import '../models/boarding_point.dart';
 import '../providers/transit_provider.dart';
 import '../services/location_permission_service.dart';
@@ -12,8 +14,15 @@ import '../widgets/location_access_dialog.dart';
 import '../widgets/location_field.dart';
 import '../widgets/place_tile.dart';
 import '../widgets/search_section_label.dart';
+
+import '../widgets/error_state.dart';
+import '../widgets/location_timeout_dialog.dart';
+
 import 'choose_on_map_screen.dart';
 import 'route_results_screen.dart';
+
+// Test only: flutter run --dart-define=FORCE_GPS_TIMEOUT=true
+const _forceGpsTimeout = bool.fromEnvironment('FORCE_GPS_TIMEOUT');
 
 // Which of the two inputs the user is currently editing.
 enum _Field { origin, destination }
@@ -45,6 +54,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       widget.locationPermissionService ?? LocationPermissionService();
   bool _locationDialogVisible = false;
   bool _locationRequestInProgress = false;
+  bool _locating = false;     // for loading screen
 
   // The field the list below belongs to; follows focus
   _Field _active = _Field.destination;
@@ -58,7 +68,10 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   // Text shown in the start field when the user's location is used
   static const _currentLocLabel = 'Your Location';
 
-  // Runs once when the screen opens.
+  // Id for the GPS start. It is not a real stop, so it gets its own id.
+  static const _gpsId = 'current_location';
+
+  // Runs once when the screen opens. 
   // Sets up the listeners that keep _active in sync with whichever field has focus.
   @override
   void initState() {
@@ -66,7 +79,10 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
     // Location on: start is prefilled.
     // Location off: start stays empty and shows its hint so the user picks a start themselves.
-    if (_locationEnabled) _originCtrl.text = _currentLocLabel;
+    if (_locationEnabled) {
+      _originCtrl.text = _currentLocLabel;
+      _fillCurrentLocation();
+    }
 
     _originFocus.addListener(() {
       if (!_originFocus.hasFocus) return;
@@ -82,7 +98,15 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     });
 
     _destFocus.addListener(() {
-      if (_destFocus.hasFocus) setState(() => _active = _Field.destination);
+      if (!_destFocus.hasFocus) return;
+      setState(() => _active = _Field.destination);
+
+      if (_destCtrl.text == _currentLocLabel) {
+        _destCtrl.selection = TextSelection(
+          baseOffset: 0,
+          extentOffset: _destCtrl.text.length,
+        );
+      }
     });
   }
 
@@ -105,7 +129,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         _locationEnabled = widget.locEnabled;
         if (_locationEnabled) {
           _setText(_originCtrl, _currentLocLabel);
-          _origin = null;
+          _fillCurrentLocation();
         }
       });
     }
@@ -117,10 +141,16 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
   // True when both fields hold the same picked stop.
   // Shows the inline error and blocks the results screen; clears itself as soon as either field changes.
-  bool get _sameStops =>
-      _origin != null &&
-      _destination != null &&
-      _origin!.id == _destination!.id;
+  bool get _sameStops {
+    // Both fields say "Your Location": the same place, whatever is stored.
+    if (_originCtrl.text == _currentLocLabel &&
+        _destCtrl.text == _currentLocLabel) {
+      return true;
+    }
+    return _origin != null &&
+        _destination != null &&
+        _origin!.id == _destination!.id;
+  }
 
   // Sets a field's text and keeps the cursor at the end (Assigning controller.text directly can reset the cursor position)
   void _setText(TextEditingController ctrl, String text) {
@@ -145,6 +175,16 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   // Fills the active field with the picked stop and remembers it.
   // Then focus moves to the other field if it is still empty, so the user can finish the trip.
   void _pick(BoardingPoint stop) {
+    // Areject picked stops outside mia to ilo
+    if (!isWithinBounds(stop.lat, stop.lng)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This app only covers Miagao to Iloilo City for now.'),
+        ),
+      );
+      return;
+    }
+
     // remember it for next time (shared history, max 7, saved on the device)
     context.read<TransitProvider>().addRecentSearch(stop.name);
 
@@ -181,8 +221,20 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     final destination = _destination;
     if (origin == null || destination == null) return;
 
-    if (_sameStops) return; // the inline banner explains why
+    // check before nav
+    if (!isWithinBounds(origin.lat, origin.lng) ||
+        !isWithinBounds(destination.lat, destination.lng)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This app only covers Miagao to Iloilo City for now.'),
+        ),
+      );
+      return;
+    }
 
+    if (_sameStops) return; // the inline banner explains why
+    if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
+    
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) =>
@@ -195,11 +247,20 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   // The "Your location" label is not a search, so it counts as empty and recents show instead.
   String get _query {
     final text = _activeCtrl.text.trim();
-    return text == _currentLocLabel ? '' : text;
+    final picked = _active == _Field.origin ? _origin : _destination;
+
+    // The "Your Location" label or a place already picked (stop, pin, GPS)
+    // is not a search, so show recents instead.
+    if (text == _currentLocLabel || (picked != null && picked.name == text)) {
+      return '';
+    }
+    return text;
   }
 
   // Second line under a stop's name: terminal flag or the modes serving it.
   String _detailFor(TransitProvider transit, BoardingPoint stop) {
+    if (stop.id.startsWith('pin_')) return stop.address ?? 'Pinned location';
+    
     final nos = transit.routeNosServing(stop.id);
     final shown = nos.take(4).join(', ');
     final more = nos.length > 4 ? ' +${nos.length - 4}' : '';
@@ -213,7 +274,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   // Recents shown while the active field is empty.
   List<BoardingPoint> _recents(TransitProvider transit) => transit
       .recentSearches
-      .map(transit.stopByName)
+      .map(transit.recentPlaceByName)
       .whereType<BoardingPoint>()
       .toList();
 
@@ -228,26 +289,45 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       transit.searchStops(query);
 
   // Opens the map pin picker and fills the field that was active when tapped.
-  // TODO: store picked.lat / picked.lng once the shared place model exists.
   Future<void> _chooseOnMap() async {
     // Capture now: focus (and so _active) can change while the map is open.
     final target = _active;
 
     final picked = await Navigator.of(context)
-        .push<({double lat, double lng, String name})>(
+        .push<({double lat, double lng, String name, String? address})>(
           MaterialPageRoute(
             builder: (_) => ChooseOnMapScreen(isStart: target == _Field.origin),
           ),
         );
     if (picked == null || !mounted) return;
 
+    //reject map picks outside Miagao to Iloilo City
+    if (!isWithinBounds(picked.lat, picked.lng)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('This app only covers Miagao to Iloilo City for now.'),
+        ),
+      );
+      return;
+    }
+
+    // Same idea as the GPS start: not a real stop, so it gets its own id.
+    // Same coordinates in both fields give the same id, so the "same stops" banner still works.
+    final point = BoardingPoint(
+      id: 'pin_${picked.lat.toStringAsFixed(5)}_${picked.lng.toStringAsFixed(5)}',
+      name: picked.name,
+      lat: picked.lat,
+      lng: picked.lng,
+      address: picked.address,
+    );
+    context.read<TransitProvider>().addRecentPin(point);
+
     setState(() {
       _setText(target == _Field.origin ? _originCtrl : _destCtrl, picked.name);
-      // a pin is not a BoardingPoint, so clear any stop stored for this field.
       if (target == _Field.origin) {
-        _origin = null;
+        _origin = point;
       } else {
-        _destination = null;
+        _destination = point;
       }
     });
 
@@ -256,16 +336,12 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
   // "Use my current location".
   Future<void> _useCurrentLocation() async {
-    // Location already on: just refill the start.
+    // Location already on: just refill the start with real coordinates.
     if (_locationEnabled) {
-      setState(() {
-        _setText(_originCtrl, _currentLocLabel);
-        _origin = null;
-      });
-      _focusNextEmpty(_Field.origin);
+      await _fillCurrentLocation(showProgress: true);
       return;
     }
-
+    
     if (_locationDialogVisible || _locationRequestInProgress) return;
     _locationDialogVisible = true;
     try {
@@ -283,6 +359,78 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     }
   }
 
+  // Checks GPS can return a position within 10 s before filling "Your Location".
+  Future<void> _fillCurrentLocation({bool showProgress = false}) async {
+    if (showProgress && _locating) return;
+    try {
+      if (_forceGpsTimeout) throw TimeoutException('forced for testing');
+
+      if (showProgress) setState(() => _locating = true);
+      final Position pos;
+      try {
+        pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 10),
+          ),
+        );
+      } finally {
+        if (showProgress && mounted) setState(() => _locating = false);
+      }
+
+      if (!mounted) return;
+
+      // reject GPS position if user is outside Miagao to Iloilo City. NOTE: need icall to check if outside
+      if (!isWithinBounds(pos.latitude, pos.longitude)) {
+        if (_originCtrl.text == _currentLocLabel) {
+          setState(() {
+            _setText(_originCtrl, '');
+            _origin = null;
+          });
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Your current location is outside Miagao and Iloilo City.'),
+          ),
+        );
+        return;
+      }
+
+      setState(() {
+        _setText(_originCtrl, _currentLocLabel);
+        _origin = BoardingPoint(
+          id: _gpsId,
+          name: _currentLocLabel,
+          lat: pos.latitude,
+          lng: pos.longitude,
+        );
+      });
+
+      // Opens the results when the destination is already picked.
+      _focusNextEmpty(_Field.origin);
+
+    } catch (_) {
+      // Timeout, permission denied or location services off.
+      if (!mounted) return;
+
+      if (_originCtrl.text == _currentLocLabel) {
+        setState(() {
+          _setText(_originCtrl, '');
+          _origin = null;
+        });
+      }
+
+      // The start field is left untouched, so it falls back to empty "Start location".
+      await showDialog<void>(
+        context: context,
+        builder: (_) => LocationTimeoutDialog(
+          onTryAgain: () => _fillCurrentLocation(showProgress: true),
+          onChooseOnMap: () => _originFocus.requestFocus(),
+        ),
+      );
+    }
+  }
+
   Future<void> _requestLocationPermission() async {
     if (_locationRequestInProgress) return;
     _locationRequestInProgress = true;
@@ -292,12 +440,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
       switch (outcome) {
         case LocationAccessOutcome.granted:
-          setState(() {
-            _locationEnabled = true;
-            _setText(_originCtrl, _currentLocLabel);
-            _origin = null;
-          });
-          _focusNextEmpty(_Field.origin);
+          setState(() => _locationEnabled = true);
+          await _fillCurrentLocation(showProgress: true);
           break;
         case LocationAccessOutcome.servicesDisabled:
           ScaffoldMessenger.of(context).showSnackBar(
@@ -399,17 +543,6 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     if (transit.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (transit.error != null) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(transit.error!, textAlign: TextAlign.center),
-            TextButton(onPressed: transit.load, child: const Text('Try again')),
-          ],
-        ),
-      );
-    }
 
     final isTyping = _query.isNotEmpty;
     final stops = isTyping ? _search(transit, _query) : _recents(transit);
@@ -473,7 +606,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
             onTap: _useCurrentLocation,
           ),
 
-        if (stops.isEmpty)
+        if (transit.error != null)
+          ErrorState(title: 'Couldn’t load places', onRetry: transit.load)
+        else if (stops.isEmpty)
           (isTyping
               ? const _NoResults(
                   asset: 'assets/images/mascot_no_results.png',
@@ -483,6 +618,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
               : const _NoResults(
                   asset: 'assets/images/mascot.png',
                   message: 'Places you search will show up here',
+                  width: 140,
+                  opacity: 0.6,
                 ))
         else ...[
           SectionLabel(
@@ -562,7 +699,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                         LocationField(
                           controller: _originCtrl,
                           focusNode: _originFocus,
-                          hint: 'Start location',
+                          hint: _locating ? 'Locating…' : 'Start location',
                           icon: Icons.circle,
                           iconSize: 12,
                           iconColor: AppTheme.primary,
@@ -579,10 +716,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                           iconColor: AppTheme.destination,
                           autofocus: true,
                           hasError: _sameStops,
-                          onChanged: (_) => setState(
-                            () => _destination = null,
-                          ), // destination field
-                        ),
+                          emphasized: _destCtrl.text == _currentLocLabel,
+                          onChanged: (_) => setState(() => _destination = null),
+                        ), // destination field
                       ],
                     ),
                   ),
@@ -618,11 +754,19 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
 // Shown while typing when no stop matches.
 class _NoResults extends StatelessWidget {
-  const _NoResults({this.title, this.message, required this.asset});
+  const _NoResults({
+    this.title,
+    this.message,
+    required this.asset,
+    this.width = 200,
+    this.opacity = 1,
+  });
 
   final String? title;
   final String? message;
   final String asset;
+  final double width;
+  final double opacity;
 
   @override
   Widget build(BuildContext context) {
@@ -630,13 +774,16 @@ class _NoResults extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(32, 32, 32, 24),
       child: Column(
         children: [
-          Image.asset(
-            asset,
-            width: 200,
-            errorBuilder: (_, __, ___) => const Icon(
-              Icons.search_off,
-              size: 72,
-              color: AppTheme.mutedText,
+          Opacity(
+            opacity: opacity,
+            child: Image.asset(
+              asset,
+              width: width,
+              errorBuilder: (_, _, _) => const Icon(
+                Icons.search_off,
+                size: 72,
+                color: AppTheme.mutedText,
+              ),
             ),
           ),
           if (title != null) ...[

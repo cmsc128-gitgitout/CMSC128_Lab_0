@@ -1,10 +1,7 @@
-// import 'package:flutter/foundation.dart'; 
 import '../utils/firestore_datetime.dart';
 
-// Collection: routes 
-//
-// Named TransitRoute to avoid clashing with Flutter's built-in `Route` class.
-// The drawn path lives in the separate `route_paths` collection (RoutePath).
+/// Firestore collection `routes`. Named TransitRoute to avoid Flutter's `Route`.
+/// `path` (the drawn line) comes from the separate `route_paths` collection.
 class TransitRoute {
   const TransitRoute({
     required this.id,
@@ -38,26 +35,15 @@ class TransitRoute {
   final int duration;
   final double minFare;
 
-
-
 factory TransitRoute.fromMap(String id, Map<String, dynamic> map) {
     // convert firestore arr containing  maps to [ array pairs for mapbox 
     final pathForMapbox = map['path'] as List? ?? [];
     //loop through
     final List<List<double>> parsedPath = [];
     for (final item in pathForMapbox){
-      //vhrvk if same type 
-      // if (item is! Map) {
-      //   debugPrint('TransitRoute $id: skipped poinr: $item');
-      //   continue;
-      // }
       final point = item as Map<String, dynamic>;
       final lngRaw = point['lng'];
       final latRaw = point['lat'];
-      // if (lngRaw is! num||latRaw is! num) {
-      //   debugPrint('TransitRoute $id: skipp: $item');
-      //   continue;
-      // }
       final double lng = lngRaw.toDouble();
       final double lat = latRaw.toDouble();
       parsedPath.add([lng, lat]);

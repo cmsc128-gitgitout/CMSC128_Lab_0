@@ -18,6 +18,7 @@ class NavigationInstructionList extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView(
       shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
       children: [
         for (final instruction in instructions)
@@ -56,30 +57,29 @@ class _TransitInstructionRow extends StatelessWidget {
               children: [
                 Container(width: 2, color: const Color(0xFF1F52E0)),
                 if (!instruction.isSectionHeading)
-                  Container(
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeOut,
                     width: instruction.isHighlighted || instruction.isArrival
-                        ? 9
-                        : instruction.isHollow
-                        ? 8
-                        : 6,
+                        ? 11
+                        : 8,
                     height: instruction.isHighlighted || instruction.isArrival
-                        ? 9
-                        : instruction.isHollow
-                        ? 8
-                        : 6,
+                        ? 11
+                        : 8,
                     decoration: BoxDecoration(
-                      color: instruction.isHighlighted
+                      color: instruction.isCurrent
                           ? const Color(0xFF1F52E0)
-                          : instruction.isArrival || instruction.isHollow
-                          ? Colors.white
-                          : _navigationBlue,
+                          : Colors.white,
                       shape: BoxShape.circle,
-                      border: instruction.isArrival || instruction.isHollow
-                          ? Border.all(
+                      border: instruction.isCurrent
+                          ? null
+                          : Border.all(
                               color: const Color(0xFF1F52E0),
-                              width: instruction.isHollow ? 1.5 : 2,
-                            )
-                          : null,
+                              width: instruction.isHighlighted ||
+                                      instruction.isArrival
+                                  ? 2
+                                  : 1.5,
+                            ),
                     ),
                   ),
               ],
@@ -98,16 +98,18 @@ class _TransitInstructionRow extends StatelessWidget {
                       ),
                     ),
                   )
-                : Container(
-                    padding: instruction.isHighlighted
+                : AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeOut,
+                    padding: instruction.isCurrent
                         ? const EdgeInsets.symmetric(horizontal: 8, vertical: 5)
                         : EdgeInsets.zero,
-                    decoration: instruction.isHighlighted
-                        ? BoxDecoration(
-                            color: const Color(0xFFE4F1FF),
-                            borderRadius: BorderRadius.circular(6),
-                          )
-                        : null,
+                    decoration: BoxDecoration(
+                      color: instruction.isCurrent
+                            ? const Color(0xFFE4F1FF)
+                            : Colors.transparent,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -121,11 +123,16 @@ class _TransitInstructionRow extends StatelessWidget {
                                 ? const Color(0xFF1F52E0)
                                 : instruction.isArrival
                                 ? color
+                                : instruction.isCurrent
+                                ? const Color(0xFF101828)
+                                : instruction.isPassed
+                                ? const Color(0xFF98A2B3)
                                 : const Color(0xFF475467),
                             fontSize: 11,
                             fontWeight:
                                 instruction.isHighlighted ||
-                                    instruction.isArrival
+                                    instruction.isArrival ||
+                                    instruction.isCurrent
                                 ? FontWeight.w700
                                 : FontWeight.w500,
                           ),
@@ -157,6 +164,12 @@ class _WalkingInstructionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final color = instruction.isCurrent
+        ? const Color(0xFF2367FF)
+        : instruction.isPassed
+        ? const Color(0xFF98A2B3)
+        : const Color(0xFF101828);
+
     return Container(
       constraints: const BoxConstraints(minHeight: 50),
       padding: const EdgeInsets.symmetric(vertical: 7),
@@ -165,13 +178,7 @@ class _WalkingInstructionRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(
-            instruction.icon,
-            size: 18,
-            color: instruction.isArrival
-                ? const Color(0xFF2367FF)
-                : const Color(0xFF475467),
-          ),
+          Icon(instruction.icon, size: 18, color: color),
           const SizedBox(width: 14),
           Expanded(
             child: Text(
@@ -179,11 +186,9 @@ class _WalkingInstructionRow extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: instruction.isArrival
-                    ? const Color(0xFF2367FF)
-                    : const Color(0xFF101828),
+                color: color,
                 fontSize: 12,
-                fontWeight: instruction.isArrival
+                fontWeight: instruction.isCurrent
                     ? FontWeight.w600
                     : FontWeight.w500,
               ),

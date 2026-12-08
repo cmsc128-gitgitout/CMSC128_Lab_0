@@ -7,9 +7,10 @@ import '../models/trip_option.dart';
 import '../services/location_permission_service.dart';
 import '../services/location_tracking_service.dart';
 import '../utils/live_nav.dart';
+import '../utils/service_boundary.dart'; 
 
 // how close in meters to the end of a leg before we count it as arrived. just change it later if ever
-const double arrivalThresholdMeters = 20;
+const double arrivalThresholdMeters = 100;
 
 class NavigationProvider extends ChangeNotifier {
   final LocationTrackingService _trackingService = LocationTrackingService();
@@ -26,6 +27,12 @@ class NavigationProvider extends ChangeNotifier {
   RemainingProgress? _remainingProgress;
   NextStopInfo? _nextStop; 
 
+  DateTime? _tripStartedAt;   
+  DateTime? _tripEndedAt; 
+
+  double? _userLatitude; 
+  double? _userLongitude;
+
   TripOption? get activeTrip => _activeTrip;
   bool get isNavigating => _isNavigating;
   bool get isTripFinished => _isTripFinished;
@@ -36,7 +43,35 @@ class NavigationProvider extends ChangeNotifier {
   RemainingProgress? get remainingProgress => _remainingProgress;
   NextStopInfo? get nextStop => _nextStop; 
 
-  //walk or jeepney leg the user is currently on
+  double? get userLatitude => _userLatitude;    
+  double? get userLongitude => _userLongitude;  
+
+  // Distance covered so far (whole trip if finished).
+  double get traveledKm {
+    final trip = _activeTrip;
+    if (trip == null) return 0;
+    if (_isTripFinished) return trip.distanceKm;
+
+    var km = 0.0;
+    for (var i = 0; i < _currentLegIndex; i++) {
+      km += trip.legs[i].distanceKm;
+    }
+    final leg = trip.legs[_currentLegIndex];
+    final leftKm =
+        (_remainingProgress?.remainingMeters ?? leg.distanceKm * 1000) / 1000;
+    km += (leg.distanceKm - leftKm).clamp(0.0, leg.distanceKm).toDouble();
+    return km;
+  }
+
+  // Minutes from start to arrival (or to now, if still going). At least 1.
+  int get elapsedMinutes {
+    final start = _tripStartedAt;
+    if (start == null) return 0;
+    final m = (_tripEndedAt ?? DateTime.now()).difference(start).inMinutes;
+    return m < 1 ? 1 : m;
+  }
+
+  // walk or jeepney leg the user is currently on
   TripLeg? get currentLeg {
     final TripOption? trip = _activeTrip;
     if (trip == null) return null;
@@ -54,7 +89,11 @@ class NavigationProvider extends ChangeNotifier {
     _currentSplitPath = null;
     _remainingProgress = null;
     _nextStop = null; 
+    _userLatitude = null;
+    _userLongitude = null;
     _gpsErrorMessage = null;
+    _tripStartedAt = DateTime.now();
+    _tripEndedAt = null;
     notifyListeners();
 
     final LocationAccessOutcome permissionResult =
@@ -78,6 +117,12 @@ class NavigationProvider extends ChangeNotifier {
     _trackingService.stopTracking();
     _isNavigating = false;
     _activeTrip = null;
+    _isTripFinished = false;
+    _currentLegIndex = 0;
+    _userLatitude = null;
+    _userLongitude = null;
+    _tripStartedAt = null;
+    _tripEndedAt = null;
     notifyListeners();
   }
 
@@ -93,8 +138,18 @@ class NavigationProvider extends ChangeNotifier {
     final TripLeg? activeLeg = currentLeg;
     if (!_isNavigating || trip == null || activeLeg == null) return;
 
+    // stop snap then warnif user moves outside boundary
+    if (!isWithinBounds(userLatitude, userLongitude)) {
+      _gpsErrorMessage = 'Oops, you are outside the Miagao and Iloilo City service area. ';
+      notifyListeners();
+      return;
+    }
+
     // clear prev warning
     _gpsErrorMessage = null;
+
+    _userLatitude = userLatitude;
+    _userLongitude = userLongitude;
 
 
 
@@ -128,19 +183,22 @@ class NavigationProvider extends ChangeNotifier {
     _remainingProgress = progressResult;
 
     // next stop for ride only
-    _nextStop = findNextStop(
-      legStops: activeLeg.stops,
-      stopRouteIndexes: activeLeg.stopPathIndex,
-      routeCoordinates: activeLeg.path,
-      userLatitude: userLatitude,
-      userLongitude: userLongitude,
-      currentSnappedIndex: snapResult.closestPointIndex,
-    );
+    _nextStop = activeLeg.isWalk
+        ? null
+        : findNextStop(
+            legStops: activeLeg.stops,
+            stopRouteIndexes: activeLeg.stopPathIndex,
+            routeCoordinates: activeLeg.path,
+            userLatitude: userLatitude,
+            userLongitude: userLongitude,
+            currentSnappedIndex: snapResult.closestPointIndex,
+          );
 
     // check if reached end
     if (progressResult.remainingMeters <= arrivalThresholdMeters) {
       final bool isOnFinalLeg = _currentLegIndex >= trip.legs.length - 1;
       if (isOnFinalLeg) {
+        _tripEndedAt = DateTime.now();
         _isTripFinished = true;
         _isNavigating = false;
         _trackingService.stopTracking(); // turn off gps stream once arrived
@@ -156,6 +214,18 @@ class NavigationProvider extends ChangeNotifier {
 
     notifyListeners();
   }
+
+  // Debug only: jump to the next leg without moving.
+    void debugSkipLeg() {
+      final trip = _activeTrip;
+      if (trip == null || _currentLegIndex >= trip.legs.length - 1) return;
+      _currentLegIndex++;
+      _lastSnappedPointIndex = 0;
+      _currentSplitPath = null;
+      _remainingProgress = null;
+      _nextStop = null;
+      notifyListeners();
+    }
 
   //makes sure stream is turned off after each use
   @override

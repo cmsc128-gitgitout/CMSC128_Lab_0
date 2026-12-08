@@ -1,5 +1,4 @@
 import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart'; // for local storage
 
@@ -69,10 +68,34 @@ class TransitProvider extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_tripHistoryKey);
   }
+  
+  static const _pinKey = 'recent_pins';
+  final Map<String, BoardingPoint> _recentPins = {}; // keyed by lowercase name
 
   List<TransitRoute> get goingRoutes => _routes.where((r) => r.direction == 'going').toList();
 
   List<TransitRoute> get returningRoutes => _routes.where((r) => r.direction == 'returning').toList();
+
+  // One route per route number: the going one, or the only one if there is no going.
+  List<TransitRoute> get primaryRoutes {
+    final byNo = <String, TransitRoute>{};
+    for (final r in _routes) {
+      final existing = byNo[r.routeNo];
+      if (existing == null ||
+          (r.direction == 'going' && existing.direction != 'going')) {
+        byNo[r.routeNo] = r;
+      }
+    }
+    return byNo.values.toList(); // _routes is already sorted by route number
+  }
+
+  // The route with the same number but the other direction, or null.
+  TransitRoute? oppositeOf(TransitRoute route) {
+    for (final r in _routes) {
+      if (r.routeNo == route.routeNo && r.direction != route.direction) return r;
+    }
+    return null;
+  }
 
   // Boarding points flagged as terminals, sorted by name.
   List<BoardingPoint> get terminals =>
@@ -108,13 +131,36 @@ class TransitProvider extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();  
     await prefs.setStringList(_recentKey, _recentSearches);
   }
+  
+  // Saves a pinned place. Its name goes in recents, its coordinates in _recentPins.
+  Future<void> addRecentPin(BoardingPoint pin) async {
+    _recentPins[pin.name.trim().toLowerCase()] = pin;
+    await addRecentSearch(pin.name);
+    await _savePins();
+  }
+
+  // A recent name back to a place: a real stop first, otherwise a saved pin.
+  BoardingPoint? recentPlaceByName(String name) =>
+      stopByName(name) ?? _recentPins[name.trim().toLowerCase()];
+
+  // Writes the pins that are still in recents; drops the rest.
+  Future<void> _savePins() async {
+    final names = _recentSearches.map((s) => s.toLowerCase()).toSet();
+    _recentPins.removeWhere((key, _) => !names.contains(key));
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_pinKey, [
+      for (final p in _recentPins.values) jsonEncode({...p.toMap(), 'id': p.id}),
+    ]);
+  }
 
   //clear all
   Future<void> clearRecentSearches() async {
   _recentSearches.clear();
+  _recentPins.clear();
   notifyListeners();
   final prefs = await SharedPreferences.getInstance();
   await prefs.remove(_recentKey);
+  await prefs.remove(_pinKey);
   }
 
   Future<void> removeRecentSearch(String query) async {
@@ -122,6 +168,7 @@ class TransitProvider extends ChangeNotifier {
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_recentKey, _recentSearches);
+    await _savePins();
   }
 
 // filter by route number, route name, transport mode, or stops 
@@ -218,6 +265,15 @@ class TransitProvider extends ChangeNotifier {
           .toList()
         ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
+      _recentPins.clear();
+      for (final s in prefs.getStringList(_pinKey) ?? <String>[]) {
+        try {
+          final m = jsonDecode(s) as Map<String, dynamic>;
+          final p = BoardingPoint.fromMap(m['id'] as String, m);
+          _recentPins[p.name.toLowerCase()] = p;
+        } catch (_) {} // skip a corrupt entry
+      }
+
       final (modes, points, going, returning) = await (
         _service.fetchTransportModes(),
         _service.fetchBoardingPoints(),
@@ -263,9 +319,6 @@ class TransitProvider extends ChangeNotifier {
     }
     return stops;
   }
-
-
-
 
   // "First stop → last stop" for a route, or '' if it has no stops.
   String routeEndpoints(TransitRoute route) {
@@ -373,6 +426,21 @@ class TransitProvider extends ChangeNotifier {
         modeName: modeName,
       );
     }
+
+  // One route as a single-ride trip (first stop to last stop), or null if
+  // the route has no usable stops.
+  TripOption? tripForRoute(TransitRoute route) {
+    final stops = stopsForRoute(route);
+    if (stops.length < 2) return null;
+    final trips = findTrips(
+      origin: stops.first,
+      destination: stops.last,
+      routes: [route],
+      stopById: stopById,
+      modeName: modeName,
+    );
+    return trips.isEmpty ? null : trips.first;
+  }
 
   // all boarding points so the planner can look for stops near a map point
   List<BoardingPoint> get allStops => _points.values.toList();
