@@ -604,6 +604,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
               : const _NoResults(
                   asset: 'assets/images/mascot.png',
                   message: 'Places you search will show up here',
+                  width: 140,
+                  opacity: 0.6,
                 ))
         else ...[
           SectionLabel(
@@ -739,11 +741,19 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
 // Shown while typing when no stop matches.
 class _NoResults extends StatelessWidget {
-  const _NoResults({this.title, this.message, required this.asset});
+  const _NoResults({
+    this.title,
+    this.message,
+    required this.asset,
+    this.width = 200,
+    this.opacity = 1,
+  });
 
   final String? title;
   final String? message;
   final String asset;
+  final double width;
+  final double opacity;
 
   @override
   Widget build(BuildContext context) {
@@ -751,13 +761,16 @@ class _NoResults extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(32, 32, 32, 24),
       child: Column(
         children: [
-          Image.asset(
-            asset,
-            width: 200,
-            errorBuilder: (_, _, _) => const Icon(
-              Icons.search_off,
-              size: 72,
-              color: AppTheme.mutedText,
+          Opacity(
+            opacity: opacity,
+            child: Image.asset(
+              asset,
+              width: width,
+              errorBuilder: (_, _, _) => const Icon(
+                Icons.search_off,
+                size: 72,
+                color: AppTheme.mutedText,
+              ),
             ),
           ),
           if (title != null) ...[
