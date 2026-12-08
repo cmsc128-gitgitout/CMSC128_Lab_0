@@ -83,6 +83,16 @@ class IloiloMapState extends State<IloiloMap> {
   // Draws never overlap: each one is chained onto this.
   Future<void> _queue = Future.value();
 
+  late final _viewport = CameraViewportState(
+    center: Point(
+      coordinates: Position(
+        widget.centerLng ?? 122.5621,
+        widget.centerLat ?? 10.7202,
+      ),
+    ),
+    zoom: widget.zoom,
+  );
+
   // Source / layer ids, one pair per thing we draw.
   static const _routesSource = 'routes-source';
   static const _routesLayer = 'routes-line';
@@ -117,6 +127,7 @@ class IloiloMapState extends State<IloiloMap> {
   Future<bool> centerOnLocation({
     required double latitude,
     required double longitude,
+    double zoom = 15,
   }) async {
     final map = _map;
     if (map == null || !_mapReady) return false;
@@ -124,14 +135,12 @@ class IloiloMapState extends State<IloiloMap> {
     await map.location.updateSettings(
       LocationComponentSettings(enabled: true, showAccuracyRing: true),
     );
-    await map.setBounds(
-      CameraBoundsOptions(bounds: InfiniteCoordinateBounds()),
-    );
-    await map.setCamera(
+    await map.flyTo(
       CameraOptions(
         center: Point(coordinates: Position(longitude, latitude)),
-        zoom: 15,
+        zoom: zoom,
       ),
+      MapAnimationOptions(duration: 600),
     );
     return true;
   }
@@ -511,15 +520,7 @@ class IloiloMapState extends State<IloiloMap> {
   Widget build(BuildContext context) {
     return MapWidget(
       styleUri: MapboxStyles.MAPBOX_STREETS,
-      viewport: CameraViewportState(
-        center: Point(
-          coordinates: Position(
-            widget.centerLng ?? 122.5621,
-            widget.centerLat ?? 10.7202,
-          ),
-        ),
-        zoom: widget.zoom,
-      ),
+      viewport: _viewport,
       onMapCreated: (MapboxMap map) async {
         _map = map;
         await map.setBounds(

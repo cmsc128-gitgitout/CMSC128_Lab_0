@@ -32,12 +32,16 @@ class ExploreScreenState extends State<ExploreScreen> {
   bool _locationAccessGranted = false;
   bool _isLocating = false;
   bool _bannerDismissed = false;
+  bool _isCentered = false;
 
   void setLocationAccessGranted(bool granted) {
     if (!mounted) return;
     setState(() {
       _locationAccessGranted = granted;
-      if (!granted) _currentPosition = null;
+      if (!granted) { 
+        _currentPosition = null; 
+        _isCentered = false; 
+      }
     });
   }
 
@@ -52,7 +56,17 @@ class ExploreScreenState extends State<ExploreScreen> {
       widget.onRequestLocationAccess();
       return;
     }
-    await _locateCurrentUser(checkPermission: true);
+    // instant recenter from the cached position
+    final cached = _currentPosition;
+    if (cached != null) {
+      final ok = await _mapKey.currentState?.centerOnLocation(
+            latitude: cached.latitude,
+            longitude: cached.longitude,
+          ) ??
+          false;
+      if (ok && mounted) setState(() => _isCentered = true);
+    }
+    await _locateCurrentUser(checkPermission: cached == null);
   }
 
   Future<void> enableLocationAndCenter() async {
@@ -99,7 +113,7 @@ class ExploreScreenState extends State<ExploreScreen> {
         return;
       }
 
-      setState(() => _currentPosition = position);
+      setState(() { _currentPosition = position; _isCentered = true; });
     } on LocationServiceDisabledException {
       if (mounted) {
         setLocationAccessGranted(false);
@@ -219,6 +233,9 @@ class ExploreScreenState extends State<ExploreScreen> {
           child: IloiloMap(
             key: _mapKey,
             showLocationPuck: _locationAccessGranted,
+            onUserMoved: () {
+              if (_isCentered) setState(() => _isCentered = false);
+            },
           ),
         ), //pass livee data to map
         Align(
@@ -229,9 +246,11 @@ class ExploreScreenState extends State<ExploreScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 MapButton(
-                  icon: Icons.my_location,
+                  icon: _locationAccessGranted && !_isCentered
+                      ? Icons.location_searching
+                      : Icons.my_location,
                   tooltip: 'My location',
-                  active: _currentPosition != null,
+                  active: _locationAccessGranted,
                   onPressed: _showMyLocation,
                 ),
               ],
