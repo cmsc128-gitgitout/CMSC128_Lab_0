@@ -296,7 +296,7 @@ class _NetworkScreenState extends State<NetworkScreen> {
     return ListView(
       padding: const EdgeInsets.only(bottom: 16),
       children: [
-        _sectionTitle('CITY ROUTES'),
+        _sectionTitle('P2P CITY ROUTES'),
         for (var i = 0; i < routes.length; i++)
           _routeCard(
             provider,
