@@ -66,6 +66,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
   late final NavigationProvider _nav;
   int _focusedLeg = -1; // last leg the camera zoomed to
   bool _following = true;
+  int? _previewIndex; // null = showing the live step
 
   @override
   void initState() {
@@ -111,7 +112,10 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
       cancelled: cancelled,
     );
     _nav.stopNavigation(); // clears activeTrip, so capture first
-    setState(() => _summary = summary);
+    setState(() {
+      _summary = summary;
+      _previewIndex = null;
+    });
   }
 
   // Fare for the rides up to and including the current leg.
@@ -271,6 +275,8 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
       }
     }
     _following = true;
+    _previewIndex = null;
+    
     final outcome =
         await context.read<NavigationProvider>().startNavigation(option);
     if (!mounted) return;
@@ -292,7 +298,13 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
     // Leg changed (or first update): zoom to the leg.
     if (_focusedLeg != _nav.currentLegIndex) {
       _focusedLeg = _nav.currentLegIndex;
-      _focusCurrentLeg();
+      if (_previewIndex == _nav.currentLegIndex) {
+        // GPS reached the step being viewed, so it is the live step now.
+        _previewIndex = null;
+        _following = true;
+      }
+      // Previewing another step: leave the camera alone.
+      if (_previewIndex == null) _focusCurrentLeg();
       return;
     }
 
@@ -302,10 +314,10 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
     _mapKey.currentState?.followUser(lat, lng);
   }
 
-  void _focusCurrentLeg() {
+  void _focusLeg(int index, {bool preview = false}) {
     final trip = _nav.activeTrip;
     if (trip == null || !mounted) return;
-    final leg = trip.legs[_nav.currentLegIndex];
+    final leg = trip.legs[index];
     final media = MediaQuery.of(context);
     _mapKey.currentState?.fitToCoordinates(
       leg.path,
@@ -313,9 +325,35 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
         40,
         media.padding.top + 90,
         40,
-        liveNavigationSheetMinHeight + media.padding.bottom + 24,
+        // Previewing happens with the sheet open, so leave more room below.
+        preview
+            ? media.size.height * 0.5
+            : liveNavigationSheetMinHeight + media.padding.bottom + 24,
       ),
     );
+  }
+
+  void _focusCurrentLeg() => _focusLeg(_nav.currentLegIndex);
+
+  // Back / Next: view another step. GPS still decides the live step.
+  void _previewStep(int index) {
+    final trip = _nav.activeTrip;
+    if (trip == null) return;
+    final target = index.clamp(0, trip.legs.length - 1).toInt();
+    if (target == _nav.currentLegIndex) {
+      _goToLiveStep();
+      return;
+    }
+    setState(() {
+      _previewIndex = target;
+      _following = false;
+    });
+    _focusLeg(target, preview: true);
+  }
+
+  void _goToLiveStep() {
+    setState(() => _previewIndex = null);
+    _recenter();
   }
 
   void _recenter() {
@@ -372,9 +410,25 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
         : buildLiveNavigationData(
             trip: navTrip,
             legIndex: nav.currentLegIndex,
+            liveLegIndex: nav.currentLegIndex,
             progress: nav.remainingProgress,
             nextStop: nav.nextStop,
             gpsError: nav.gpsErrorMessage,
+          );
+    final liveIndex = nav.currentLegIndex;
+    final viewIndex = (_previewIndex != null && _previewIndex != liveIndex)
+        ? _previewIndex!
+        : liveIndex;
+    final viewData = navTrip == null
+        ? null
+        : viewIndex == liveIndex
+        ? navigationData
+        : buildLiveNavigationData(
+            trip: navTrip,
+            legIndex: viewIndex,
+            liveLegIndex: liveIndex,
+            progress: nav.remainingProgress,
+            nextStop: nav.nextStop,
           );
 
     return PopScope(
@@ -461,7 +515,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
               Align(
                 alignment: Alignment.bottomCenter,
                 child: SizedBox(
-                  height: 360 + MediaQuery.paddingOf(context).bottom,
+                  height: 270 + MediaQuery.paddingOf(context).bottom,
                   child: TripCompletionSheet(
                     durationMinutes: s.durationMinutes,
                     distanceKm: s.distanceKm,
@@ -469,7 +523,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                     title: s.cancelled ? 'Trip cancelled' : 'Trip complete',
                     subtitle: s.cancelled
                         ? 'You ended this trip before arriving'
-                        : 'Thanks for riding with Tara Larga!',
+                        : 'Saved to your trip history',
                     mascotAsset: s.cancelled
                         ? 'assets/images/mascot_sad.png'
                         : 'assets/images/mascot.png',
@@ -485,14 +539,18 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                   destination: _destination.name,
                 ),
               )
-            else if (selectedOption != null && navigationData != null)
+            else if (selectedOption != null && navigationData != null && viewData != null)
               Positioned.fill(
                 child: LiveNavigationSheet(
-                  data: navigationData,
+                  data: viewData,
+                  liveStepNumber: navigationData.stepNumber,
                   isTripFinished: nav.isTripFinished,
                   onCancel: _cancelTrip,
                   onFinish: _finishTrip,
-                  onNextStep: kDebugMode
+                  onBack: () => _previewStep(viewIndex - 1),
+                  onNext: () => _previewStep(viewIndex + 1),
+                  onGoToLive: _goToLiveStep,
+                  onDebugSkip: kDebugMode
                       ? context.read<NavigationProvider>().debugSkipLeg
                       : null,
                 ),

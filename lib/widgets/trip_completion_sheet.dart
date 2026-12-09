@@ -11,7 +11,7 @@ class TripCompletionSheet extends StatelessWidget {
     required this.fare,
     required this.onBackToHome,
     this.title = 'Trip complete',
-    this.subtitle = 'Thanks for riding with Tara Larga!',
+    this.subtitle = 'Saved to your trip history',
     this.mascotAsset = 'assets/images/mascot.png',
   });
 
