@@ -92,7 +92,7 @@ class _LiveNavigationSheetState extends State<LiveNavigationSheet> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.chevron_left, size: 20),
-                  Text('Back', style: TextStyle(fontWeight: FontWeight.w600)),
+                  Text('Previous', style: TextStyle(fontWeight: FontWeight.w600)),
                 ],
               ),
             ),
