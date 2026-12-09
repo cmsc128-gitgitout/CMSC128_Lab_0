@@ -187,7 +187,7 @@ List<NavigationInstruction> _rideInstructions(
   ];
 }
 
-// "Look for the signboard ..." strip. Only at the start of a ride leg.
+// "Look for the sign ..." strip. Only at the start of a ride leg.
 String? _signboardHint(TripLeg leg, NextStopInfo? nextStop) {
   if (leg.isWalk) return null;
 
@@ -199,6 +199,11 @@ String? _signboardHint(TripLeg leg, NextStopInfo? nextStop) {
             .clamp(0, stops.length)
             .toInt();
   if (upcomingIndex > 0) return null; // already riding
+
+  // for now, UPV rides carry a fixed "UPV" sign, not the route name.
+  if (leg.routeName.toUpperCase().startsWith('UPV')) {
+    return 'Look for the sign “UPV”';
+  }
 
   // routeName looks like "Leganes Jeep"; the signboard is just "LEGANES".
   final board = leg.routeName
