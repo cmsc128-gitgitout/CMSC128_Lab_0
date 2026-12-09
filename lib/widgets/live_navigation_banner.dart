@@ -46,7 +46,7 @@ class LiveNavigationBanner extends StatelessWidget {
                     children: [
                       Text(
                         data.instruction,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: Colors.white,
@@ -78,8 +78,8 @@ class LiveNavigationBanner extends StatelessWidget {
           ),
         ),
         if (data.instructionHint case final hint?)
-          Transform.translate(
-            offset: const Offset(0, -1),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
             child: Container(
               width: double.infinity,
               margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -97,7 +97,7 @@ class LiveNavigationBanner extends StatelessWidget {
               ),
               child: Text(
                 hint,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: Color(0xFF101828),

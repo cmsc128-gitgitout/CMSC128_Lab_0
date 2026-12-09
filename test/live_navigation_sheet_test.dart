@@ -124,13 +124,13 @@ void main() {
     expect(find.text('NEXT STEP'), findsNothing);
     await expandSheet(tester);
 
-    // Step 1: Back is disabled.
+    // Step 1: Previous is disabled.
     final back = tester.widget<TextButton>(
-      find.widgetWithText(TextButton, 'Back'),
+      find.widgetWithText(TextButton, 'Previous'),
     );
     expect(back.onPressed, isNull);
 
-    // Step 2: Back works.
+    // Step 2: Previous works.
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     expect(find.text('STEP 2 OF 3'), findsOneWidget);
@@ -146,7 +146,7 @@ void main() {
     await tester.tap(find.text('Finish'));
     expect(finished, isTrue);
 
-    await tester.tap(find.text('Back'));
+    await tester.tap(find.text('Previous'));
     await tester.pumpAndSettle();
     expect(find.text('STEP 2 OF 3'), findsOneWidget);
   });
