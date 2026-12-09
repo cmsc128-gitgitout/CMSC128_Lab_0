@@ -172,7 +172,7 @@ List<NavigationInstruction> _rideInstructions(
     for (final s in between)
       NavigationInstruction(
         icon: Icons.circle,
-        label: 'You’ll see ${s.stop.name}',
+        label: s.current ? 'You’ll see ${s.stop.name}' : s.stop.name,
         isHollow: true,
         isPassed: s.passed,
         isCurrent: s.current,
