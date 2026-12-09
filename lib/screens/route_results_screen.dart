@@ -515,7 +515,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
               Align(
                 alignment: Alignment.bottomCenter,
                 child: SizedBox(
-                  height: 360 + MediaQuery.paddingOf(context).bottom,
+                  height: 270 + MediaQuery.paddingOf(context).bottom,
                   child: TripCompletionSheet(
                     durationMinutes: s.durationMinutes,
                     distanceKm: s.distanceKm,
