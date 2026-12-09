@@ -126,10 +126,10 @@ SplitPath splitLegPath({
   }
 
   // everything from the start up to curr loc
-  final List<List<double>> traveledCoordinates = routeCoordinates.sublist(
-    0,
-    clampedSnapIndex + 1,
-  );
+  final traveledCoordinates = <List<double>>[
+    ...routeCoordinates.sublist(0, clampedSnapIndex + 1),
+    [userLongitude, userLatitude],
+  ];
 
   // start the remaining line directly on the user's live gps loc  then connect back to the rest of the mapbox route points
   final List<List<double>> remainingCoordinates = <List<double>>[

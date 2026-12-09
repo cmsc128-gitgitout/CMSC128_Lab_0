@@ -35,7 +35,7 @@ class LocationTrackingService {
     // updates every 5meters 
     const LocationSettings trackingSettings = LocationSettings(
       accuracy: LocationAccuracy.high,
-      distanceFilter: 5,
+      distanceFilter: 3,
     );
 
     _gpsStreamSubscription = Geolocator.getPositionStream( //asks phone for live loc updates
