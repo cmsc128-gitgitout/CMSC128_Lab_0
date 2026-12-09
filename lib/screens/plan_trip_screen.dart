@@ -420,6 +420,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         });
       }
 
+      // plan screen is covered (e.g. live nav is on top): don't show the dialog
+      if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
+
       // The start field is left untouched, so it falls back to empty "Start location".
       await showDialog<void>(
         context: context,
