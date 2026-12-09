@@ -460,8 +460,8 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
             ),
             if (_summary case final s?)
               Positioned(
-                top: 0, 
-                left: 0, 
+                top: 0,
+                left: 0,
                 right: 0,
                 child: TripArrivalBanner(
                   destination: s.destinationName,
@@ -469,23 +469,6 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                   iconColor: s.cancelled
                       ? const Color(0xFFFF9800)
                       : const Color(0xFF1261A6),
-                ),
-              )
-            else if (selectedOption == null)
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: _TripHeader(
-                      origin: _origin.name,
-                      destination: _destination.name,
-                      onBack: () => Navigator.of(context).maybePop(),
-                      onSwap: _swap,
-                    ),
-                  ),
                 ),
               )
             else if (navigationData != null)
@@ -496,21 +479,26 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                 child: LiveNavigationBanner(data: navigationData),
               )
             else
+              // Suggestions list AND details preview share the same header.
               Positioned(
-                top: topInset + 16,
-                left: 16,
-                child: Material(
-                  color: const Color(0xFF1261A6),
-                  elevation: 5,
-                  shape: const CircleBorder(),
-                  child: IconButton(
-                    tooltip: 'Back to suggested routes',
-                    onPressed: _showSuggestedRoutes,
-                    icon: const Icon(Icons.arrow_back, color: Colors.white),
+                top: 0,
+                left: 0,
+                right: 0,
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: _TripHeader(
+                      origin: _origin.name,
+                      destination: _destination.name,
+                      // list -> leave screen, details -> back to the list
+                      onBack: selectedOption == null
+                          ? () => Navigator.of(context).maybePop()
+                          : _showSuggestedRoutes,
+                      onSwap: _swap,
+                    ),
                   ),
                 ),
               ),
-
             if (_summary case final s?)
               Align(
                 alignment: Alignment.bottomCenter,
