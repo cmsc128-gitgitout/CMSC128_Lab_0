@@ -78,8 +78,8 @@ class LiveNavigationBanner extends StatelessWidget {
           ),
         ),
         if (data.instructionHint case final hint?)
-          Transform.translate(
-            offset: const Offset(0, -1),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
             child: Container(
               width: double.infinity,
               margin: const EdgeInsets.symmetric(horizontal: 16),
