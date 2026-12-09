@@ -492,9 +492,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                   isTripFinished: nav.isTripFinished,
                   onCancel: _cancelTrip,
                   onFinish: _finishTrip,
-                  onNextStep: kDebugMode
-                      ? context.read<NavigationProvider>().debugSkipLeg
-                      : null,
+                  onNext: kDebugMode ? context.read<NavigationProvider>().debugSkipLeg : null,
                 ),
               )
             else if (selectedOption != null)
