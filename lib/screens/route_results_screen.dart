@@ -523,7 +523,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                     title: s.cancelled ? 'Trip cancelled' : 'Trip complete',
                     subtitle: s.cancelled
                         ? 'You ended this trip before arriving'
-                        : 'Thanks for riding with Tara Larga!',
+                        : 'Saved to your trip history',
                     mascotAsset: s.cancelled
                         ? 'assets/images/mascot_sad.png'
                         : 'assets/images/mascot.png',
