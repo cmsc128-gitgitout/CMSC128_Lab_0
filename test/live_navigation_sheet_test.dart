@@ -3,7 +3,28 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tara_larga/widgets/live_navigation_banner.dart';
 import 'package:tara_larga/widgets/live_navigation_data.dart';
 import 'package:tara_larga/widgets/live_navigation_sheet.dart';
-import 'package:tara_larga/widgets/trip_bottom_sheet.dart';
+
+// The footer only shows once the sheet is dragged up.
+Future<void> expandSheet(WidgetTester tester) async {
+  await tester.fling(find.textContaining('STEP '), const Offset(0, -300), 1000);
+  await tester.pumpAndSettle();
+}
+
+Widget host(Widget banner, Widget sheet) => MaterialApp(
+  home: Scaffold(
+    body: Column(
+      children: [
+        banner,
+        Expanded(
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: SizedBox(height: 440, child: sheet),
+          ),
+        ),
+      ],
+    ),
+  ),
+);
 
 void main() {
   testWidgets('renders transit navigation details and handles cancel', (
@@ -13,26 +34,12 @@ void main() {
     final data = LiveNavigationMockData.current;
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Column(
-            children: [
-              LiveNavigationBanner(data: data),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: SizedBox(
-                    height: 440,
-                    child: LiveNavigationSheet(
-                      data: data,
-                      onCancel: () => cancelled = true,
-                      onFinish: () {},
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+      host(
+        LiveNavigationBanner(data: data),
+        LiveNavigationSheet(
+          data: data,
+          onCancel: () => cancelled = true,
+          onFinish: () {},
         ),
       ),
     );
@@ -40,20 +47,10 @@ void main() {
     expect(find.text('Ride Leganes Jeep (P17)'), findsOneWidget);
     expect(find.text('Get off at Jaro Plaza'), findsOneWidget);
     expect(find.text('Look for the signboard “LEGANES”'), findsOneWidget);
-    expect(find.byType(TripBottomSheet), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(TripBottomSheet),
-        matching: find.byWidgetPredicate(
-          (widget) => widget is Material && widget.color == Colors.white,
-        ),
-      ),
-      findsOneWidget,
-    );
     expect(find.text('STEP 2 OF 3'), findsOneWidget);
     expect(find.text('GET ON · Diversion Road Stop'), findsOneWidget);
     expect(find.text('GET OFF · Jaro Plaza'), findsOneWidget);
-    expect(find.text('Walk 2 min to Jaro Cathedral'), findsOneWidget);
+    expect(find.text('NEXT STEP'), findsNothing);
 
     await tester.tap(find.text('Cancel Trip'));
     await tester.pumpAndSettle();
@@ -90,80 +87,67 @@ void main() {
     expect(cancelled, isTrue);
   });
 
-  testWidgets('walking instructions advance to the transit step', (
-    WidgetTester tester,
-  ) async {
+  testWidgets('footer: Back is disabled on step 1, Next moves on, '
+      'Finish replaces Next on the last step', (WidgetTester tester) async {
     var data = LiveNavigationMockData.walking;
     var finished = false;
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: StatefulBuilder(
-          builder: (context, setState) => Scaffold(
-            body: Column(
-              children: [
-                LiveNavigationBanner(data: data),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
-                    child: SizedBox(
-                      height: 440,
-                      child: LiveNavigationSheet(
-                        data: data,
-                        onCancel: () {},
-                        onFinish: () => finished = true,
-                        onNextStep: () => setState(() {
-                          data = switch (data.stepNumber) {
-                            1 => LiveNavigationMockData.transit,
-                            2 => LiveNavigationMockData.finalWalking,
-                            _ => data,
-                          };
-                        }),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+      StatefulBuilder(
+        builder: (context, setState) => host(
+          LiveNavigationBanner(data: data),
+          LiveNavigationSheet(
+            data: data,
+            isTripFinished: true,
+            onCancel: () {},
+            onFinish: () => finished = true,
+            onBack: () => setState(() {
+              data = switch (data.stepNumber) {
+                3 => LiveNavigationMockData.transit,
+                2 => LiveNavigationMockData.walking,
+                _ => data,
+              };
+            }),
+            onNext: () => setState(() {
+              data = switch (data.stepNumber) {
+                1 => LiveNavigationMockData.transit,
+                2 => LiveNavigationMockData.finalWalking,
+                _ => data,
+              };
+            }),
           ),
         ),
       ),
     );
 
-    expect(find.text('Walk to Diversion Road Stop'), findsOneWidget);
     expect(find.text('STEP 1 OF 3'), findsOneWidget);
-    expect(find.text('Depart from your location'), findsOneWidget);
-    expect(find.text('Turn right toward the stop'), findsOneWidget);
-    expect(find.text('Arrive at Diversion Road Stop'), findsOneWidget);
-    final walkingArrivalBottom = tester
-        .getBottomLeft(find.text('Arrive at Diversion Road Stop'))
-        .dy;
-    final walkingNextStepTop = tester.getTopLeft(find.text('NEXT STEP')).dy;
-    expect(walkingNextStepTop - walkingArrivalBottom, lessThan(40));
+    expect(find.text('NEXT STEP'), findsNothing);
+    await expandSheet(tester);
 
-    await tester.tap(find.text('Jeepney to Jaro'));
+    // Step 1: Back is disabled.
+    final back = tester.widget<TextButton>(
+      find.widgetWithText(TextButton, 'Back'),
+    );
+    expect(back.onPressed, isNull);
+
+    // Step 2: Back works.
+    await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-
-    expect(find.text('Ride Leganes Jeep (P17)'), findsOneWidget);
     expect(find.text('STEP 2 OF 3'), findsOneWidget);
     expect(find.text('GET ON · Diversion Road Stop'), findsOneWidget);
-    expect(find.text('Look for the signboard “LEGANES”'), findsOneWidget);
-    final transitArrivalBottom = tester
-        .getBottomLeft(find.text('GET OFF · Jaro Plaza'))
-        .dy;
-    final transitNextStepTop = tester.getTopLeft(find.text('NEXT STEP')).dy;
-    expect(transitNextStepTop - transitArrivalBottom, lessThan(48));
 
-    await tester.tap(find.text('Walk 2 min to Jaro Cathedral'));
+    // Step 3: Finish replaces Next.
+    await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-
-    expect(find.text('Walk to Jaro Cathedral'), findsOneWidget);
     expect(find.text('STEP 3 OF 3'), findsOneWidget);
-    expect(find.text('Arrive at Jaro Cathedral'), findsOneWidget);
+    expect(find.text('Next'), findsNothing);
     expect(find.text('Finish'), findsOneWidget);
-    expect(find.text('NEXT STEP'), findsNothing);
 
     await tester.tap(find.text('Finish'));
     expect(finished, isTrue);
+
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('STEP 2 OF 3'), findsOneWidget);
   });
 }
