@@ -13,10 +13,12 @@ String _peso(double v) =>
     '₱${v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2)}';
 
 // Builds what the live navigation banner and sheet show for the current leg.
-// progress / nextStop are null until the first GPS update, so it falls back to the planned values.
+// legIndex = the step to show. liveLegIndex = the step GPS is on (defaults to legIndex)
+// progress / nextStop describe the live leg, so other steps use planned values.
 LiveNavigationData buildLiveNavigationData({
   required TripOption trip,
   required int legIndex,
+  int? liveLegIndex,
   RemainingProgress? progress,
   NextStopInfo? nextStop,
   String? gpsError,
@@ -24,28 +26,34 @@ LiveNavigationData buildLiveNavigationData({
 }) {
   final legs = trip.legs;
   final index = legIndex.clamp(0, legs.length - 1).toInt();
+  final live = (liveLegIndex ?? index).clamp(0, legs.length - 1).toInt();
+  final isLiveStep = index == live;
   final leg = legs[index];
   final isLast = index == legs.length - 1;
   final next = isLast ? null : legs[index + 1];
 
-  final minutesLeft = progress?.estimatedMinutesLeft ?? leg.minutes;
-  final metersLeft = progress?.remainingMeters ?? leg.distanceKm * 1000;
+  final stepProgress = isLiveStep ? progress : null;
+  final stepNextStop = isLiveStep ? nextStop : null;
+
+  final minutesLeft = stepProgress?.estimatedMinutesLeft ?? leg.minutes;
+  final metersLeft = stepProgress?.remainingMeters ?? leg.distanceKm * 1000;
+  final liveMinutesLeft = progress?.estimatedMinutesLeft ?? legs[live].minutes;
 
   // Banner line 2
   final String detail;
   if (leg.isWalk) {
     detail = '${_distance(metersLeft)} · $minutesLeft min left';
-  } else if (nextStop == null) {
+  } else if (stepNextStop == null) {
     detail = 'Get off at ${leg.to.name}';
-  } else if (nextStop.isDropOffStop) {
+  } else if (stepNextStop.isDropOffStop) {
     detail =
-        'Get off at ${leg.to.name} · ${_distance(nextStop.metersToUpcomingStop)}';
+        'Get off at ${leg.to.name} · ${_distance(stepNextStop.metersToUpcomingStop)}';
   } else {
     detail =
-        'Next stop: ${nextStop.upcomingStop.name} · ${_distance(nextStop.metersToUpcomingStop)}';
+        'Next stop: ${stepNextStop.upcomingStop.name} · ${_distance(stepNextStop.metersToUpcomingStop)}';
   }
 
-  // Next step card (none on the last leg)
+  // Next step card fields (kept for the data model; the sheet no longer shows them)
   String? nextTitle;
   String? nextDetail;
   IconData? nextIcon;
@@ -61,11 +69,21 @@ LiveNavigationData buildLiveNavigationData({
     }
   }
 
+  var instructions = leg.isWalk
+      ? _walkInstructions(leg, metersLeft)
+      : _rideInstructions(leg, stepNextStop);
+  if (!isLiveStep) {
+    final passed = index < live;
+    instructions = [for (final i in instructions) i.asPreview(passed: passed)];
+  }
+
   return LiveNavigationData(
     destination: leg.to.name,
-    instruction: leg.isWalk ? 'Walk to ${leg.to.name}' : 'Ride ${leg.routeName} (${_peso(discounted ? discountedFareFor(leg.fare) : leg.fare)})',
+    instruction: leg.isWalk
+        ? 'Walk to ${leg.to.name}'
+        : 'Ride ${leg.routeName} (${_peso(discounted ? discountedFareFor(leg.fare) : leg.fare)})',
     instructionDetail: detail,
-    instructionHint: gpsError ?? _signboardHint(leg, nextStop), // shows as the amber strip under the banner
+    instructionHint: gpsError ?? _signboardHint(leg, stepNextStop),
     instructionIcon:
         leg.isWalk ? Icons.directions_walk : Icons.directions_bus_filled,
     stepNumber: index + 1,
@@ -74,13 +92,12 @@ LiveNavigationData buildLiveNavigationData({
       for (var i = 0; i < legs.length; i++)
         NavigationLegSummary(
           icon: legs[i].isWalk ? Icons.directions_walk : Icons.directions_bus,
-          label: '${i == index ? minutesLeft : legs[i].minutes} min',
-          isCurrent: i == index,
+          label: '${i == live ? liveMinutesLeft : legs[i].minutes} min',
+          isCurrent: i == live,
+          isViewed: i == index,
         ),
     ],
-    instructions: leg.isWalk
-        ? _walkInstructions(leg, metersLeft)
-        : _rideInstructions(leg, nextStop),
+    instructions: instructions,
     instructionStyle: leg.isWalk
         ? NavigationInstructionStyle.walking
         : NavigationInstructionStyle.transit,

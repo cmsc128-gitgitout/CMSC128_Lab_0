@@ -30,6 +30,14 @@ class NavigationLegProgress extends StatelessWidget {
                   ? const Color(0xFFE2F8D8)
                   : const Color(0xFFF2F4F7),
               borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                color: legs[index].isViewed && !legs[index].isCurrent
+                    ? (index < currentLegIndex
+                          ? const Color(0xFF5C8E4B)
+                          : const Color(0xFF667085))
+                    : Colors.transparent,
+                width: 1.5,
+              ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,

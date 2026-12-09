@@ -49,11 +49,13 @@ class NavigationLegSummary {
     required this.icon,
     required this.label,
     this.isCurrent = false,
+    this.isViewed = false, // the step the sheet is showing
   });
 
   final IconData icon;
   final String label;
   final bool isCurrent;
+  final bool isViewed;
 }
 
 class NavigationInstruction {
@@ -78,6 +80,18 @@ class NavigationInstruction {
   final bool isHollow;
   final bool isPassed;      // the ride already went past this stop
   final bool isCurrent;     // where the bus is now: filled dot + highlighted row
+
+  NavigationInstruction asPreview({required bool passed}) => NavigationInstruction(
+    icon: icon,
+    label: label,
+    isArrival: isArrival,
+    detail: detail,
+    isHighlighted: isHighlighted,
+    isSectionHeading: isSectionHeading,
+    isHollow: isHollow,
+    isPassed: passed && !isSectionHeading,
+    isCurrent: false,
+  );
 }
 
 class LiveNavigationMockData {

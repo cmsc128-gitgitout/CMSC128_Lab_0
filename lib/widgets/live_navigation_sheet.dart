@@ -23,6 +23,9 @@ class LiveNavigationSheet extends StatefulWidget {
     this.isTripFinished = false,
     this.onBack,
     this.onNext,
+    this.liveStepNumber,
+    this.onGoToLive,
+    this.onDebugSkip,
   });
 
   final LiveNavigationData data;
@@ -32,14 +35,23 @@ class LiveNavigationSheet extends StatefulWidget {
   final VoidCallback? onBack; // null = Back stays disabled
   final VoidCallback? onNext; // null = Next stays disabled
 
+  final int? liveStepNumber; // the step GPS is on; differs from data.stepNumber while previewing
+  final VoidCallback? onGoToLive;
+  final VoidCallback? onDebugSkip; // debug builds: long-press Next skips a leg
+
   @override
   State<LiveNavigationSheet> createState() => _LiveNavigationSheetState();
 }
 
 class _LiveNavigationSheetState extends State<LiveNavigationSheet> {
-  // Whether the sheet is dragged up. Drives the footer and keeps the sheet
-  // open when the step (and so its height) changes.
+  // Whether the sheet is dragged up. Drives the footer and keeps the sheet open when the step (and so its height) changes.
   bool _expanded = false;
+
+  static const double _previewBarHeight = 52;
+
+  bool get _isPreview =>
+      widget.liveStepNumber != null &&
+      widget.liveStepNumber != widget.data.stepNumber;
 
   Future<void> _confirmCancel() async {
     final shouldCancel = await showDialog<bool>(
@@ -147,6 +159,7 @@ class _LiveNavigationSheetState extends State<LiveNavigationSheet> {
         final contentFraction =
             ((liveNavigationSheetMinHeight +
                         8 +
+                        (_isPreview ? _previewBarHeight : 0) +
                         _instructionsHeight(data) +
                         _footerHeight +
                         bottomInset) /
@@ -257,6 +270,48 @@ class _LiveNavigationSheetState extends State<LiveNavigationSheet> {
                             ],
                           ),
                         ),
+
+                        if (_isPreview)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                            child: Material(
+                              color: const Color(0xFFE8F1FD),
+                              borderRadius: BorderRadius.circular(10),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: widget.onGoToLive,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                  child: Row(
+                                    children: [
+                                      Text(
+                                        'Viewing Step ${data.stepNumber}',
+                                        style: const TextStyle(
+                                          color: Color(0xFF344054),
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const Spacer(),
+                                      Text(
+                                        'Go to Step ${widget.liveStepNumber}',
+                                        style: const TextStyle(
+                                          color: _navigationBlue,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const Icon(
+                                        Icons.chevron_right,
+                                        size: 18,
+                                        color: _navigationBlue,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
 
                         // Revealed when the sheet is dragged up.
                         NavigationInstructionList(
