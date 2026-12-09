@@ -183,6 +183,8 @@ class NavigationProvider extends ChangeNotifier {
       userLatitude: userLatitude,
       userLongitude: userLongitude,
       snappedPointIndex: snapResult.closestPointIndex,
+      projectedLatitude: snapResult.projectedLatitude,
+      projectedLongitude: snapResult.projectedLongitude,
     );
 
     //calc meters and mins left
