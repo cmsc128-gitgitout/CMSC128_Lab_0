@@ -129,7 +129,7 @@ class IloiloMapState extends State<IloiloMap> {
   Future<bool> centerOnLocation({
     required double latitude,
     required double longitude,
-    double zoom = 15,
+    double zoom = 16,
   }) async {
     final map = _map;
     if (map == null || !_mapReady) return false;
