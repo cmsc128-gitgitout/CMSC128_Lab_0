@@ -168,26 +168,24 @@ RemainingProgress calculateRemainingProgress({
     safeCurrentIndex = finalRouteIndex;
   }
 
+  // remaining = user -> snapped point, then point by point to the end of the leg
   double totalRemainingMeters = 0;
 
   //distance from the user's live gps to the next point ahead
   final int nextPointIndex = safeCurrentIndex + 1;
-  if (nextPointIndex <= finalRouteIndex) {
-    final List<double> nextRoutePoint = routeCoordinates[nextPointIndex];
+
+  // user -> snapped point
+  final List<double> snappedPoint = routeCoordinates[safeCurrentIndex];
     totalRemainingMeters += haversineMeters(
-      userLatitude,
-      userLongitude,
-      nextRoutePoint[1],
-      nextRoutePoint[0],
-    );
-  } else {
-    // if we are already on the final point, measure straight from the user to that destination which keeps remaining distance accurate till user actually steps onto the endpoint
-    final List<double> lastRoutePoint = routeCoordinates[finalRouteIndex];
+    userLatitude, userLongitude, snappedPoint[1], snappedPoint[0],
+  );
+
+  // snapped point -> end of the leg
+  for (int currentIndex = safeCurrentIndex; currentIndex < finalRouteIndex; currentIndex++) {
+    final List<double> firstPoint = routeCoordinates[currentIndex];
+    final List<double> secondPoint = routeCoordinates[currentIndex + 1];
     totalRemainingMeters += haversineMeters(
-      userLatitude,
-      userLongitude,
-      lastRoutePoint[1],
-      lastRoutePoint[0],
+      firstPoint[1], firstPoint[0], secondPoint[1], secondPoint[0],
     );
   }
   
@@ -305,7 +303,7 @@ class NextStopInfo {
 }
 
   // A stop stays the "next" stop until you're this far past it.
-  const double stopReachedBufferMeters = 25;
+  const double stopReachedBufferMeters = 15;
 
   // finds the next stop ahead of the user on a ride leg
   // returns null for walking legs sinc walk doesnt need it
