@@ -8,12 +8,16 @@ import '../models/boarding_point.dart';
 // stores which point on the route we're closest to and how far off-path we are
 class PathSnap {
   const PathSnap({
-    required this.closestPointIndex,
+    required this.closestPointIndex, // start index of the nearest segment
     required this.distanceFromPathMeters,
+    this.projectedLatitude,
+    this.projectedLongitude,
   });
 
   final int closestPointIndex;
   final double distanceFromPathMeters;
+  final double? projectedLatitude; // user's position projected onto the path
+  final double? projectedLongitude;
 }
 
 // holds the two halves of the route line so the map can gray out what we passed
@@ -38,8 +42,15 @@ class RemainingProgress {
   final int estimatedMinutesLeft;
 }
 
-// finds the closest route point to the user's current GPS
-// only checks forward from previousPointIndex so we don't jump backward on loops
+// closest point on segment a->b to p, as t in 0..1
+double _segT(List<double> a, List<double> b, double px, double py) {
+  final dx = b[0] - a[0], dy = b[1] - a[1];
+  final len2 = dx * dx + dy * dy;
+  if (len2 == 0) return 0;
+  return (((px - a[0]) * dx + (py - a[1]) * dy) / len2).clamp(0.0, 1.0);
+}
+
+// finds the nearest path segment to the user, searching forward only
 PathSnap snapToPath({
   required List<List<double>> routeCoordinates,
   required double userLatitude,
@@ -47,99 +58,69 @@ PathSnap snapToPath({
   required int previousPointIndex,
   int maxPointsToLookAhead = 50,
 }) {
-  // return early if the route has no points so we don't crash on an empty list
-  if (routeCoordinates.isEmpty) {
+  if (routeCoordinates.length < 2) {
     return const PathSnap(
       closestPointIndex: 0,
       distanceFromPathMeters: double.infinity,
     );
   }
 
-  final int finalRouteIndex = routeCoordinates.length - 1;
+  final int lastSegment = routeCoordinates.length - 2;
+  final int start = previousPointIndex.clamp(0, lastSegment).toInt();
+  final int end = min(start + maxPointsToLookAhead, lastSegment);
 
-  // starting indexshould stay within list bounds
-  int searchStartIndex = previousPointIndex;
-  if (searchStartIndex < 0) {
-    searchStartIndex = 0;
-  }
-  if (searchStartIndex > finalRouteIndex) {
-    searchStartIndex = finalRouteIndex;
-  }
+  int bestIndex = start;
+  double bestDistance = double.infinity;
+  double bestLat = userLatitude, bestLng = userLongitude;
 
-  //so that it keeps going forward also handles uturn in cases where the next point is like in front and without this next point picked will be the shprtest distance which is wrong
-  int searchEndIndex = searchStartIndex + maxPointsToLookAhead;
-  if (searchEndIndex > finalRouteIndex) {
-    searchEndIndex = finalRouteIndex;
-  }
-
-  int closestIndexFound = searchStartIndex;
-  double shortestDistanceMeters = double.infinity;
-
-  // loop through the points ahead and pick whichever one is nearest
-  for (int currentIndex = searchStartIndex; currentIndex <= searchEndIndex; currentIndex++) {
-    final List<double> routePoint = routeCoordinates[currentIndex];
-    final double pointLongitude = routePoint[0]; 
-    final double pointLatitude = routePoint[1];
-
-    final double distanceToPointMeters = haversineMeters(
-      userLatitude,
-      userLongitude,
-      pointLatitude,
-      pointLongitude,
-    );
-
-    if (distanceToPointMeters < shortestDistanceMeters) {
-      shortestDistanceMeters = distanceToPointMeters;
-      closestIndexFound = currentIndex;
+  for (int i = start; i <= end; i++) {
+    final a = routeCoordinates[i];
+    final b = routeCoordinates[i + 1];
+    final t = _segT(a, b, userLongitude, userLatitude);
+    final pLng = a[0] + t * (b[0] - a[0]);
+    final pLat = a[1] + t * (b[1] - a[1]);
+    final d = haversineMeters(userLatitude, userLongitude, pLat, pLng);
+    if (d < bestDistance) {
+      bestDistance = d;
+      bestIndex = i;
+      bestLat = pLat;
+      bestLng = pLng;
     }
   }
 
   return PathSnap(
-    closestPointIndex: closestIndexFound,
-    distanceFromPathMeters: shortestDistanceMeters,
+    closestPointIndex: bestIndex,
+    distanceFromPathMeters: bestDistance,
+    projectedLatitude: bestLat,
+    projectedLongitude: bestLng,
   );
 }
 
-//cuts the route at our current point so we can draw traveled vs remaining paths
+// cuts the route at the projected point: traveled vs remaining
 SplitPath splitLegPath({
   required List<List<double>> routeCoordinates,
   required double userLatitude,
   required double userLongitude,
   required int snappedPointIndex,
+  double? projectedLatitude,
+  double? projectedLongitude,
 }) {
-  if (routeCoordinates.isEmpty) {
-    return const SplitPath(
-      traveledCoordinates: [],
-      remainingCoordinates: [],
+  if (routeCoordinates.length < 2) {
+    return SplitPath(
+      traveledCoordinates: const [],
+      remainingCoordinates: routeCoordinates,
     );
   }
 
-  final int finalRouteIndex = routeCoordinates.length - 1;
-
-  // clamp the index just in case it's out of range
-  int clampedSnapIndex = snappedPointIndex;
-  if (clampedSnapIndex < 0) {
-    clampedSnapIndex = 0;
-  }
-  if (clampedSnapIndex > finalRouteIndex) {
-    clampedSnapIndex = finalRouteIndex;
-  }
-
-  // everything from the start up to curr loc
-  final traveledCoordinates = <List<double>>[
-    ...routeCoordinates.sublist(0, clampedSnapIndex + 1),
-    [userLongitude, userLatitude],
-  ];
-
-  // start the remaining line directly on the user's live gps loc  then connect back to the rest of the mapbox route points
-  final List<List<double>> remainingCoordinates = <List<double>>[
-    [userLongitude, userLatitude],
-    ...routeCoordinates.sublist(clampedSnapIndex + 1),
+  final int seg = snappedPointIndex.clamp(0, routeCoordinates.length - 2).toInt();
+  final cut = [
+    projectedLongitude ?? userLongitude,
+    projectedLatitude ?? userLatitude,
   ];
 
   return SplitPath(
-    traveledCoordinates: traveledCoordinates,
-    remainingCoordinates: remainingCoordinates,
+    traveledCoordinates: [...routeCoordinates.sublist(0, seg + 1), cut],
+    remainingCoordinates: [cut, ...routeCoordinates.sublist(seg + 1)],
   );
 }
 
@@ -165,29 +146,25 @@ RemainingProgress calculateRemainingProgress({
     safeCurrentIndex = 0;
   }
   if (safeCurrentIndex > finalRouteIndex) {
-    safeCurrentIndex = finalRouteIndex;
-  }
+    safeCurrentIndex = finalRouteIndex;  }
 
-  double totalRemainingMeters = 0;
 
   //distance from the user's live gps to the next point ahead
-  final int nextPointIndex = safeCurrentIndex + 1;
-  if (nextPointIndex <= finalRouteIndex) {
-    final List<double> nextRoutePoint = routeCoordinates[nextPointIndex];
+  // user -> end of the nearest segment, then point by point to the end of the leg
+  final int nextPointIndex = min(safeCurrentIndex + 1, finalRouteIndex);
+
+  final List<double> nextRoutePoint = routeCoordinates[nextPointIndex];
+
+  // remaining = user -> snapped point, then point by point to the end of the leg
+  double totalRemainingMeters = haversineMeters(
+    userLatitude, userLongitude, nextRoutePoint[1], nextRoutePoint[0],
+  );
+
+  for (int currentIndex = nextPointIndex; currentIndex < finalRouteIndex; currentIndex++) {
+    final firstPoint = routeCoordinates[currentIndex];
+    final secondPoint = routeCoordinates[currentIndex + 1];
     totalRemainingMeters += haversineMeters(
-      userLatitude,
-      userLongitude,
-      nextRoutePoint[1],
-      nextRoutePoint[0],
-    );
-  } else {
-    // if we are already on the final point, measure straight from the user to that destination which keeps remaining distance accurate till user actually steps onto the endpoint
-    final List<double> lastRoutePoint = routeCoordinates[finalRouteIndex];
-    totalRemainingMeters += haversineMeters(
-      userLatitude,
-      userLongitude,
-      lastRoutePoint[1],
-      lastRoutePoint[0],
+      firstPoint[1], firstPoint[0], secondPoint[1], secondPoint[0],
     );
   }
   
@@ -305,7 +282,7 @@ class NextStopInfo {
 }
 
   // A stop stays the "next" stop until you're this far past it.
-  const double stopReachedBufferMeters = 25;
+  const double stopReachedBufferMeters = 15;
 
   // finds the next stop ahead of the user on a ride leg
   // returns null for walking legs sinc walk doesnt need it

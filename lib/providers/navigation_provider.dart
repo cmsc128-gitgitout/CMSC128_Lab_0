@@ -1,6 +1,6 @@
 //descrip: manages live navigation state so the screen only calls startNavigation/stopNavigation
 //runs our live_nav  on every location update
-
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../models/trip_option.dart';
@@ -10,7 +10,7 @@ import '../utils/live_nav.dart';
 import '../utils/service_boundary.dart'; 
 
 // how close in meters to the end of a leg before we count it as arrived. just change it later if ever
-const double arrivalThresholdMeters = 100;
+const double arrivalThresholdMeters = 30;
 
 class NavigationProvider extends ChangeNotifier {
   final LocationTrackingService _trackingService = LocationTrackingService();
@@ -29,6 +29,7 @@ class NavigationProvider extends ChangeNotifier {
 
   DateTime? _tripStartedAt;   
   DateTime? _tripEndedAt; 
+  Timer? _firstFixTimer;
 
   double? _userLatitude; 
   double? _userLongitude;
@@ -109,6 +110,17 @@ class NavigationProvider extends ChangeNotifier {
       notifyListeners();
     }
 
+    // if permission was given but app can't find location
+    if (permissionResult == LocationAccessOutcome.granted) {
+      _firstFixTimer?.cancel();
+      _firstFixTimer = Timer(const Duration(seconds: 15), () {
+        if (_isNavigating && _userLatitude == null && _gpsErrorMessage == null) {
+          _gpsErrorMessage = "Can't find your location. Move to an open area.";
+          notifyListeners();
+        }
+      });
+    }
+
     return permissionResult;
   }
 
@@ -123,12 +135,13 @@ class NavigationProvider extends ChangeNotifier {
     _userLongitude = null;
     _tripStartedAt = null;
     _tripEndedAt = null;
+    _firstFixTimer?.cancel();
     notifyListeners();
   }
 
   // runs if the phone loses GPS signal or the user turns location off mid-trip
   void _handleGpsError(Object error) {
-    _gpsErrorMessage = 'Oops GPS signal lost. Kindly, check your location settings.';
+    _gpsErrorMessage = 'Oops, GPS signal lost. Kindly, check your location settings.';
     notifyListeners();
   }
 
@@ -170,6 +183,8 @@ class NavigationProvider extends ChangeNotifier {
       userLatitude: userLatitude,
       userLongitude: userLongitude,
       snappedPointIndex: snapResult.closestPointIndex,
+      projectedLatitude: snapResult.projectedLatitude,
+      projectedLongitude: snapResult.projectedLongitude,
     );
 
     //calc meters and mins left
@@ -201,6 +216,7 @@ class NavigationProvider extends ChangeNotifier {
         _tripEndedAt = DateTime.now();
         _isTripFinished = true;
         _isNavigating = false;
+        _firstFixTimer?.cancel();
         _trackingService.stopTracking(); // turn off gps stream once arrived
       } else {
         // move to the next leg if there is so like walk->ride->walk
@@ -231,6 +247,7 @@ class NavigationProvider extends ChangeNotifier {
   @override
   void dispose() {
     _trackingService.stopTracking();
+    _firstFixTimer?.cancel();
     super.dispose();
   }
 }
