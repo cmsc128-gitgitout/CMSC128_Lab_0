@@ -9,7 +9,7 @@ import 'navigation_leg_progress.dart';
 const _navigationBlue = Color(0xFF1261A6);
 
 // Collapsed height (without the bottom safe area): grab handle, step row and leg chips.
-const double liveNavigationSheetMinHeight = 108;
+const double liveNavigationSheetMinHeight = 100;
 // Tallest the sheet may get, as a fraction of the screen. Longer content scrolls.
 const double _maxFraction = 0.62;
 // Back / Next / Finish row, without the bottom safe area.
