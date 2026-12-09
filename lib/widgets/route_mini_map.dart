@@ -102,6 +102,36 @@ class _RouteMiniMapState extends State<RouteMiniMap> {
     ],
   });
 
+  // NEW: the camera code that used to live in onMapCreated.
+  Future<void> _fitCamera() async {
+    final map = _map;
+    if (map == null || !mounted) return;
+
+    if (widget.pinOnly) {
+      await map.setCamera(
+        CameraOptions(
+          center: Point(
+            coordinates: Position(widget.startLng, widget.startLat),
+          ),
+          zoom: 15,
+        ),
+      );
+      return;
+    }
+
+    final points = [
+      for (final c in _coordinatesFor(widget))
+        Point(coordinates: Position(c[0], c[1])),
+    ];
+    final camera = await map.cameraForCoordinates(
+      points,
+      MbxEdgeInsets(top: 30, left: 30, bottom: 30, right: 30),
+      null,
+      null,
+    );
+    await map.setCamera(camera);
+  }
+
   Future<void> _drawRoute() async {
     final map = _map;
     if (map == null || !_styleLoaded || !mounted) return;
@@ -160,18 +190,14 @@ class _RouteMiniMapState extends State<RouteMiniMap> {
           _coordinatesFor(widget),
         ) ||
         oldWidget.routeColor != widget.routeColor) {
-      unawaited(_drawRoute());
+      // CHANGED: redraw the route, then refit the camera to it.
+      unawaited(_drawRoute().then((_) => _fitCamera()));
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final coordinates = _coordinatesFor(widget);
-    final points = [
-      for (final coordinate in coordinates)
-        Point(coordinates: Position(coordinate[0], coordinate[1])),
-    ];
-
+    // CHANGED: removed the unused `points` list that was here.
     return SizedBox(
       height: 160,
       width: double.infinity,
@@ -180,46 +206,25 @@ class _RouteMiniMapState extends State<RouteMiniMap> {
         child: Stack(
           alignment: Alignment.center,
           children: [
-            // 1st child: the map. In pin mode touches pass through, so the
-            // map can't be dragged out from under the pin.
+            // In pin mode touches pass through, so the map can't be dragged.
             IgnorePointer(
               ignoring: widget.pinOnly,
               child: MapWidget(
                 styleUri: MapboxStyles.MAPBOX_STREETS,
                 textureView: true,
-                onMapCreated: (map) async {
-                  _map = map;
-                  if (widget.pinOnly) {
-                    await map.setCamera(
-                      CameraOptions(
-                        center: Point(
-                          coordinates: Position(
-                            widget.startLng,
-                            widget.startLat,
-                          ),
-                        ),
-                        zoom: 15,
-                      ),
-                    );
-                    return;
-                  }
-                  final camera = await map.cameraForCoordinates(
-                    points,
-                    MbxEdgeInsets(top: 30, left: 30, bottom: 30, right: 30),
-                    null,
-                    null,
-                  );
-                  await map.setCamera(camera);
-                },
+                // CHANGED: only saves the controller now.
+                onMapCreated: (map) => _map = map,
                 onStyleLoadedListener: (_) {
                   _styleLoaded = true;
                   unawaited(_drawRoute());
                 },
+                // NEW: fits the camera once the map has loaded with a size.
+                onMapLoadedListener: (_) => unawaited(_fitCamera()),
               ),
             ),
 
-            // 2nd child: the pin, only for terminal cards.
-            // Moved up so the pin's tip sits on the map center.
+            // The pin, only for terminal cards. Moved up so its tip sits on
+            // the map center.
             if (widget.pinOnly)
               Transform.translate(
                 offset: const Offset(0, -_pinSize * 5 / 12),
