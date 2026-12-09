@@ -541,6 +541,7 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                   onDebugSkip: kDebugMode
                       ? context.read<NavigationProvider>().debugSkipLeg
                       : null,
+                  onRecenter: _following ? null : _recenter,
                 ),
               )
             else if (selectedOption != null)
@@ -565,19 +566,6 @@ class _RouteResultsScreenState extends State<RouteResultsScreen> {
                   onSelected: _selectOption,
                   discounted: _discounted,
                   onDiscountedChanged: _setDiscounted,
-                ),
-              ),
-            if (isNavigating && !_following)
-              Positioned(
-                right: 16,
-                top: topInset + 140,
-                child: FloatingActionButton.small(
-                  heroTag: 'recenter',
-                  onPressed: _recenter,
-                  backgroundColor: Colors.white,
-                  foregroundColor: AppTheme.primary,
-                  tooltip: 'Recenter',
-                  child: const Icon(Icons.my_location),
                 ),
               ),
           ],

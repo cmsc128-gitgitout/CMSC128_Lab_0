@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import 'end_trip_confirmation_dialog.dart';
 import 'live_navigation_data.dart';
@@ -8,7 +9,7 @@ import 'navigation_leg_progress.dart';
 const _navigationBlue = Color(0xFF1261A6);
 
 // Collapsed height (without the bottom safe area): grab handle, step row and leg chips.
-const double liveNavigationSheetMinHeight = 100;
+const double liveNavigationSheetMinHeight = 108;
 // Tallest the sheet may get, as a fraction of the screen. Longer content scrolls.
 const double _maxFraction = 0.62;
 // Back / Next / Finish row, without the bottom safe area.
@@ -26,6 +27,7 @@ class LiveNavigationSheet extends StatefulWidget {
     this.liveStepNumber,
     this.onGoToLive,
     this.onDebugSkip,
+    this.onRecenter,
   });
 
   final LiveNavigationData data;
@@ -38,6 +40,7 @@ class LiveNavigationSheet extends StatefulWidget {
   final int? liveStepNumber; // the step GPS is on; differs from data.stepNumber while previewing
   final VoidCallback? onGoToLive;
   final VoidCallback? onDebugSkip; // debug builds: long-press Next skips a leg
+  final VoidCallback? onRecenter; // when set, a recenter button floats above the sheet
 
   @override
   State<LiveNavigationSheet> createState() => _LiveNavigationSheetState();
@@ -46,6 +49,26 @@ class LiveNavigationSheet extends StatefulWidget {
 class _LiveNavigationSheetState extends State<LiveNavigationSheet> {
   // Whether the sheet is dragged up. Drives the footer and keeps the sheet open when the step (and so its height) changes.
   bool _expanded = false;
+
+  // Sheet height as a fraction of the screen, tagged with the sheet's key so a value from the previous step's sheet is ignored.
+  final _extent = ValueNotifier<(String, double)?>(null);
+
+  void _setExtent((String, double) value) {
+    // A notification can arrive while the framework is building.
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.idle) {
+      _extent.value = value;
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _extent.value = value;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _extent.dispose();
+    super.dispose();
+  }
 
   static const double _previewBarHeight = 52;
 
@@ -61,8 +84,7 @@ class _LiveNavigationSheetState extends State<LiveNavigationSheet> {
     if (shouldCancel == true) widget.onCancel();
   }
 
-  // Height of the instruction rows. Matches the row heights in
-  // navigation_instruction_list.dart; update both if you change them.
+  // Height of the instruction rows. Matches the row heights in navigation_instruction_list.dart; update both if you change them.
   double _instructionsHeight(LiveNavigationData data) {
     if (data.instructionStyle == NavigationInstructionStyle.walking) {
       return data.instructions.length * 50.0;
@@ -166,9 +188,12 @@ class _LiveNavigationSheetState extends State<LiveNavigationSheet> {
                     screen)
                 .clamp(minFraction, _maxFraction)
                 .toDouble();
+        final sheetKey = '${data.stepNumber}-${contentFraction.toStringAsFixed(3)}';
+        final initialFraction = _expanded ? contentFraction : minFraction;
 
-        return NotificationListener<DraggableScrollableNotification>(
+        final sheet = NotificationListener<DraggableScrollableNotification>(
           onNotification: (n) {
+            _setExtent((sheetKey, n.extent));
             final expanded = n.extent > n.minExtent + 0.02;
             if (expanded != _expanded) {
               WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -180,10 +205,8 @@ class _LiveNavigationSheetState extends State<LiveNavigationSheet> {
           child: DraggableScrollableSheet(
             // A new step can change the height; the sheet only reads its
             // sizes once, so rebuild it per step.
-            key: ValueKey(
-              '${data.stepNumber}-${contentFraction.toStringAsFixed(3)}',
-            ),
-            initialChildSize: _expanded ? contentFraction : minFraction,
+            key: ValueKey(sheetKey),
+            initialChildSize: initialFraction,
             minChildSize: minFraction,
             maxChildSize: contentFraction,
             snap: true,
@@ -343,6 +366,33 @@ class _LiveNavigationSheetState extends State<LiveNavigationSheet> {
               );
             },
           ),
+        );
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            sheet,
+            if (widget.onRecenter != null)
+              ValueListenableBuilder<(String, double)?>(
+                valueListenable: _extent,
+                builder: (context, value, _) {
+                  final extent = (value != null && value.$1 == sheetKey)
+                      ? value.$2
+                      : initialFraction;
+                  return Positioned(
+                    right: 16,
+                    bottom: extent * screen + 12,
+                    child: FloatingActionButton.small(
+                      heroTag: 'recenter',
+                      onPressed: widget.onRecenter,
+                      backgroundColor: Colors.white,
+                      foregroundColor: const Color(0xFF1261A6),
+                      tooltip: 'Recenter',
+                      child: const Icon(Icons.my_location),
+                    ),
+                  );
+                },
+              ),
+          ],
         );
       },
     );
